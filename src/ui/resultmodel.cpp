@@ -21,6 +21,7 @@ QColor categoryColor(Category c)
     case Category::InstalledApp:   return QColor("#607D8B");
     case Category::RunningProcess:  return QColor("#5C6BC0");
     case Category::StartupEntry:   return QColor("#AB47BC");
+    case Category::ProtectedData:   return QColor("#1E88E5");
     }
     return QColor("#BDBDBD");
 }

@@ -1,0 +1,228 @@
+#include "profilepanel.h"
+#include "resultmodel.h"
+#include "filesystemutil.h"
+#include "resultitem.h"
+#include "scanner/protecteddatascanner.h"
+
+#include <QTableView>
+#include <QPushButton>
+#include <QLabel>
+#include <QVBoxLayout>
+#include <QHBoxLayout>
+#include <QHeaderView>
+#include <QMessageBox>
+#include <QFileDialog>
+#include <QClipboard>
+#include <QApplication>
+#include <QDesktopServices>
+#include <QUrl>
+#include <QFile>
+#include <QTextStream>
+#include <QDir>
+#include <QFileInfo>
+#include <QProcess>
+#include <QFutureWatcher>
+#include <QtConcurrent>
+
+namespace dc {
+
+ProfilePanel::ProfilePanel(QWidget* parent) : QWidget(parent)
+{
+    buildUi();
+}
+
+void ProfilePanel::buildUi()
+{
+    auto* root = new QVBoxLayout(this);
+    root->setContentsMargins(16, 16, 16, 16);
+    root->setSpacing(12);
+
+    hint_ = new QLabel(
+        "以下为受保护的个人资料，不会被自动清理；如需删除请手动勾选并确认。", this);
+    hint_->setObjectName("secondary");
+    hint_->setWordWrap(true);
+    root->addWidget(hint_);
+
+    // 工具行
+    auto* tools = new QHBoxLayout;
+    tools->setSpacing(10);
+
+    btnRefresh_ = new QPushButton("刷新", this);
+    btnLocate_  = new QPushButton("定位", this);
+    btnOpen_    = new QPushButton("打开所在目录", this);
+    btnCopy_    = new QPushButton("复制路径", this);
+    btnRemove_  = new QPushButton("删除所选（不可恢复）", this);
+    btnExport_  = new QPushButton("导出清单", this);
+    btnRemove_->setObjectName("danger");
+
+    tools->addWidget(btnRefresh_);
+    tools->addWidget(btnLocate_);
+    tools->addWidget(btnOpen_);
+    tools->addWidget(btnCopy_);
+    tools->addWidget(btnRemove_);
+    tools->addStretch(1);
+    tools->addWidget(btnExport_);
+    root->addLayout(tools);
+
+    // 表格
+    model_ = new ResultModel(this);
+    table_ = new QTableView(this);
+    table_->setModel(model_);
+    table_->setSelectionBehavior(QAbstractItemView::SelectRows);
+    table_->horizontalHeader()->setStretchLastSection(true);
+    table_->setColumnWidth(0, 50);
+    table_->setColumnWidth(2, 110);
+    table_->setColumnWidth(3, 90);
+    table_->setColumnWidth(4, 100);
+    table_->setColumnWidth(6, 360);
+    // 个人资料页不需要 PID / 建议列
+    table_->hideColumn(1);
+    table_->hideColumn(5);
+    root->addWidget(table_, 1);
+
+    connect(btnRefresh_, &QPushButton::clicked, this, &ProfilePanel::onRefresh);
+    connect(btnLocate_, &QPushButton::clicked, this, &ProfilePanel::onLocate);
+    connect(btnOpen_, &QPushButton::clicked, this, &ProfilePanel::onOpen);
+    connect(btnCopy_, &QPushButton::clicked, this, &ProfilePanel::onCopyPath);
+    connect(btnRemove_, &QPushButton::clicked, this, &ProfilePanel::onRemoveSelected);
+    connect(btnExport_, &QPushButton::clicked, this, &ProfilePanel::onExport);
+
+    onRefresh();
+}
+
+QList<ResultItem> ProfilePanel::selectedItems() const
+{
+    return model_->selectedItems();
+}
+
+void ProfilePanel::onRefresh()
+{
+    auto* watcher = new QFutureWatcher<QList<ResultItem>>(this);
+    connect(watcher, &QFutureWatcher<QList<ResultItem>>::finished, this, [this, watcher] {
+        model_->setItems(watcher->result());
+        watcher->deleteLater();
+    });
+
+    QFuture<QList<ResultItem>> future = QtConcurrent::run([]() {
+        QList<ResultItem> out;
+        ProfileScanner scanner;
+        scanner.scan(out, nullptr);
+        return out;
+    });
+    watcher->setFuture(future);
+}
+
+void ProfilePanel::onLocate()
+{
+    const QList<ResultItem> sel = selectedItems();
+    if (sel.isEmpty()) {
+        QMessageBox::information(this, "提示", "请先勾选要定位的条目。");
+        return;
+    }
+    const QString path = sel.first().path;
+#ifdef _WIN32
+    QProcess::startDetached("explorer.exe", QStringList{"/select,\"" + path + "\""});
+#else
+    QDesktopServices::openUrl(QUrl::fromLocalFile(QFileInfo(path).absolutePath()));
+#endif
+}
+
+void ProfilePanel::onOpen()
+{
+    const QList<ResultItem> sel = selectedItems();
+    if (sel.isEmpty()) {
+        QMessageBox::information(this, "提示", "请先勾选要打开的条目。");
+        return;
+    }
+    const QString dir = QFileInfo(sel.first().path).absolutePath();
+    QDesktopServices::openUrl(QUrl::fromLocalFile(dir));
+}
+
+void ProfilePanel::onCopyPath()
+{
+    const QList<ResultItem> sel = selectedItems();
+    if (sel.isEmpty()) {
+        QMessageBox::information(this, "提示", "请先勾选要复制路径的条目。");
+        return;
+    }
+    QApplication::clipboard()->setText(sel.first().path);
+}
+
+void ProfilePanel::onRemoveSelected()
+{
+    const QList<ResultItem> sel = selectedItems();
+    if (sel.isEmpty()) {
+        QMessageBox::information(this, "提示", "请先勾选要删除的条目。");
+        return;
+    }
+
+    const int ret = QMessageBox::warning(
+        this, "确认删除",
+        QString("将永久删除勾选的 %1 项个人资料，此操作不可恢复。\n"
+                "书签、密码、聊天记录等删除后无法找回，是否继续？")
+            .arg(sel.size()),
+        QMessageBox::Yes | QMessageBox::No, QMessageBox::No);
+    if (ret != QMessageBox::Yes) return;
+
+    int ok = 0, fail = 0;
+    QStringList failed;
+    for (const ResultItem& it : sel) {
+        const bool success = it.isDirectory
+            ? fsutil::removeDirectoryRecursive(it.path)
+            : fsutil::removeFile(it.path);
+        if (success) ++ok;
+        else { ++fail; failed << it.path; }
+    }
+
+    QString msg = QString("成功删除 %1 项，失败 %2 项。").arg(ok).arg(fail);
+    if (!failed.isEmpty()) msg += "\n失败项：\n" + failed.join("\n");
+    QMessageBox::information(this, "删除完成", msg);
+    onRefresh();
+}
+
+void ProfilePanel::onExport()
+{
+    if (model_->totalCount() == 0) {
+        QMessageBox::information(this, "提示", "当前没有可导出的条目。");
+        return;
+    }
+
+    const QString file = QFileDialog::getSaveFileName(
+        this, "导出个人资料清单", "weiya-profile.csv", "CSV 表格 (*.csv)");
+    if (file.isEmpty()) return;
+
+    QFile out(file);
+    if (!out.open(QIODevice::WriteOnly | QIODevice::Text)) {
+        QMessageBox::warning(this, "导出失败", "无法写入所选文件。");
+        return;
+    }
+
+    QTextStream ts(&out);
+    ts.setEncoding(QStringConverter::Utf8);
+    ts << QByteArray("\xEF\xBB\xBF"); // BOM，便于 Excel 正确识别中文
+
+    auto csv = [](const QString& s) {
+        QString r = s;
+        r.replace("\"", "\"\"");
+        return "\"" + r + "\"";
+    };
+
+    ts << "类型,名称,路径,大小,修改时间\n";
+    for (int row = 0; row < model_->rowCount(); ++row) {
+        const QModelIndex cat   = model_->index(row, ResultModel::Category);
+        const QModelIndex name  = model_->index(row, ResultModel::Desc);
+        const QModelIndex path  = model_->index(row, ResultModel::Path);
+        const QModelIndex size  = model_->index(row, ResultModel::Size);
+        const QModelIndex last = model_->index(row, ResultModel::LastUsed);
+        ts << csv(cat.data().toString()) << ","
+           << csv(name.data().toString()) << ","
+           << csv(path.data().toString()) << ","
+           << csv(size.data().toString()) << ","
+           << csv(last.data().toString()) << "\n";
+    }
+    out.close();
+
+    QMessageBox::information(this, "导出完成", "清单已导出到：\n" + file);
+}
+
+} // namespace dc

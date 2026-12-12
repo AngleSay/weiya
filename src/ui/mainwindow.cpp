@@ -1,5 +1,6 @@
 #include "mainwindow.h"
 #include "resultmodel.h"
+#include "profilepanel.h"
 #include "piechartwidget.h"
 #include "filesystemutil.h"
 #include "cleaner/cleaner.h"
@@ -71,9 +72,8 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent)
 
 void MainWindow::buildUi()
 {
-    auto* central = new QWidget(this);
-    setCentralWidget(central);
-    auto* root = new QVBoxLayout(central);
+    auto* cleanTab = new QWidget(this);
+    auto* root = new QVBoxLayout(cleanTab);
     root->setContentsMargins(16, 16, 16, 16);
     root->setSpacing(14);
 
@@ -187,6 +187,13 @@ void MainWindow::buildUi()
     bottom->addWidget(statusLabel, 1);
     bottom->addWidget(summaryLabel);
     root->addLayout(bottom);
+
+    // ---- 双标签：磁盘清理 / 个人资料 ----
+    profilePanel_ = new ProfilePanel(this);
+    tabs_ = new QTabWidget(this);
+    tabs_->addTab(cleanTab, "磁盘清理");
+    tabs_->addTab(profilePanel_, "个人资料");
+    setCentralWidget(tabs_);
 
     // ---- 实时防护定时器 ----
     guardTimer = new QTimer(this);

@@ -26,10 +26,12 @@ set(SOURCES
     src/scanner/installedappscanner.cpp
     src/scanner/processscanner.cpp
     src/scanner/startupscanner.cpp
+    src/scanner/protecteddatascanner.cpp
     src/cleaner/cleaner.cpp
     src/ui/main.cpp
     src/ui/mainwindow.cpp
     src/ui/resultmodel.cpp
+    src/ui/profilepanel.cpp
     src/ui/piechartwidget.cpp
     src/ui/apptheme.cpp
     src/ui/resources/icons.qrc

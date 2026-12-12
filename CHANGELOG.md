@@ -14,7 +14,9 @@
 - CMake 工程与 VS2022 / MinGW 两套 Windows 构建脚本。
 - 一键构建脚本 `scripts/build.bat`：自动检测 VS/MinGW，编译 Release 并通过 `windeployqt` 打包绿色版到 `dist\weiya`。
 - README 增加截图占位章节与 `docs/screenshots/` 目录。
+- 个人资料面板：集中展示浏览器书签、保存密码、Cookie、微信/QQ 聊天记录与工作文档，支持查看、定位、打开、复制路径、手动删除与 CSV 导出。
 
 ### 安全
 
 - 清理前确认弹窗；系统关键目录兜底保护；浏览器书签、密码库、Cookies、扩展设置不纳入清理。
+- 个人资料条目在清理器层直接拒绝删除，只能在个人资料面板由用户手动处理。

@@ -16,7 +16,8 @@ enum class Category {
     IdleFile,       // 久未使用 / 低频使用文件（按时间分代）
     InstalledApp,   // 已安装软件（使用线索）
     RunningProcess, // 正在运行的进程
-    StartupEntry    // 开机自启项
+    StartupEntry,   // 开机自启项
+    ProtectedData   // 个人资料（受保护，永不参与自动清理）
 };
 
 // 细分类（用于单独勾选与分布图分组）
@@ -41,7 +42,12 @@ enum class SubCategory {
     ProcAgent,       // agent / 更新代理 / 助手类（可禁用候选）
     ProcUser,        // 普通用户进程
     StartupReg,      // 注册表开机启动项
-    StartupFolder    // 启动文件夹项
+    StartupFolder,   // 启动文件夹项
+    ProfileBookmark, // 浏览器书签
+    ProfilePassword, // 保存密码库
+    ProfileCookie,   // Cookie
+    ProfileChat,     // 聊天记录
+    ProfileDoc       // 工作文档
 };
 
 // 对是否必要启动的启发式建议级别

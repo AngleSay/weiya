@@ -12,11 +12,13 @@ class QLabel;
 class QTableView;
 class QComboBox;
 class QTimer;
+class QTabWidget;
 
 namespace dc {
 
 class ResultModel;
 class PieChartWidget;
+class ProfilePanel;
 
 class MainWindow : public QMainWindow {
     Q_OBJECT
@@ -57,6 +59,8 @@ private:
     QComboBox* comboDrive     = nullptr;
 
     ResultModel* model_ = nullptr;
+    ProfilePanel* profilePanel_ = nullptr;
+    QTabWidget* tabs_ = nullptr;
     bool scanning_ = false;
     QStringList monitorLog_;
 };

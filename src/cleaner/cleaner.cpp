@@ -52,6 +52,12 @@ CleanReport Cleaner::clean(const QList<ResultItem>& items)
 
     for (const ResultItem& item : items) {
         if (!item.selected) continue;
+        // 红线：个人资料（书签 / 密码库 / Cookie / 聊天记录 / 工作文档）永不自动删除
+        if (item.category == Category::ProtectedData) {
+            ++report.failed;
+            report.failedPaths << item.path;
+            continue;
+        }
         if (isProtected(item.path)) {
             ++report.failed;
             report.failedPaths << item.path;

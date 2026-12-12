@@ -14,6 +14,7 @@ QString categoryName(Category category)
     case Category::InstalledApp:   return "已安装软件";
     case Category::RunningProcess: return "运行进程";
     case Category::StartupEntry:   return "启动项";
+    case Category::ProtectedData:   return "个人资料";
     }
     return "未知";
 }
@@ -42,6 +43,11 @@ QString subCategoryName(SubCategory sub)
     case SubCategory::ProcUser:         return "用户进程";
     case SubCategory::StartupReg:      return "注册表启动项";
     case SubCategory::StartupFolder:  return "启动文件夹项";
+    case SubCategory::ProfileBookmark: return "浏览器书签";
+    case SubCategory::ProfilePassword: return "保存密码";
+    case SubCategory::ProfileCookie:   return "Cookie";
+    case SubCategory::ProfileChat:     return "聊天记录";
+    case SubCategory::ProfileDoc:      return "工作文档";
     }
     return "未知";
 }
@@ -70,6 +76,11 @@ QColor subCategoryColor(SubCategory sub)
     case SubCategory::ProcUser:        return QColor("#4C8BF5");
     case SubCategory::StartupReg:      return QColor("#AB47BC");
     case SubCategory::StartupFolder:   return QColor("#26A69A");
+    case SubCategory::ProfileBookmark: return QColor("#1E88E5");
+    case SubCategory::ProfilePassword: return QColor("#8E24AA");
+    case SubCategory::ProfileCookie:   return QColor("#00897B");
+    case SubCategory::ProfileChat:    return QColor("#43A047");
+    case SubCategory::ProfileDoc:      return QColor("#FB8C00");
     }
     return QColor("#BDBDBD");
 }
