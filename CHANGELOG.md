@@ -12,6 +12,8 @@
 - 进程与启动项管理：进程枚举、必要性分级、结束进程、可逆禁用启动项、实时防护轮询。
 - macOS（Apple HIG）风格界面主题。
 - CMake 工程与 VS2022 / MinGW 两套 Windows 构建脚本。
+- 一键构建脚本 `scripts/build.bat`：自动检测 VS/MinGW，编译 Release 并通过 `windeployqt` 打包绿色版到 `dist\weiya`。
+- README 增加截图占位章节与 `docs/screenshots/` 目录。
 
 ### 安全
 

@@ -14,6 +14,14 @@
 - **闲置文件分析**：类比 JVM 新生代 / 老年代思路，按最近使用时间把文件划分为近期活跃、低频使用、久未使用、长期闲置四代。
 - **进程与启动项管理**：枚举后台进程与开机自启项，给出必要性建议，支持结束进程、可逆禁用启动项，以及可开关的实时防护轮询。
 
+## 截图
+
+> 界面截图待补充（macOS 风格主窗口），图片放在 `docs/screenshots/` 目录。
+
+| 主窗口 | 占用分布图 | 进程与启动项 |
+|---|---|---|
+| ![主窗口](docs/screenshots/main.png) | ![占用分布图](docs/screenshots/pie-chart.png) | ![进程与启动项](docs/screenshots/processes.png) |
+
 ## 细分类一览
 
 | 细分类 | 说明 | 默认勾选 |
@@ -70,7 +78,10 @@ weiya/
 ├── README.md
 ├── CHANGELOG.md
 ├── CONTRIBUTING.md
+├── docs/
+│   └── screenshots/               # 界面截图占位
 ├── scripts/
+│   ├── build.bat                   # 一键构建（自动检测编译器 + 打包绿色版）
 │   ├── build_windows_vs.bat        # VS2022 + Qt6 构建
 │   └── build_windows_mingw.bat     # MinGW + Qt6 构建
 └── src/
@@ -108,6 +119,18 @@ weiya/
 
 ## 在 Windows 上编译
 
+### 一键构建（推荐）
+
+安装好编译器、Qt6 与 CMake 后，在仓库根目录运行：
+
+```bat
+scripts\build.bat            REM 自动检测 VS / MinGW，编译 Release 并打包
+scripts\build.bat vs         REM 强制使用 Visual Studio 2022
+scripts\build.bat mingw      REM 强制使用 MinGW-w64
+```
+
+脚本会完成 CMake 配置、Release 编译，并通过 `windeployqt` 把 Qt 运行库打包到 `dist\weiya\`（绿色版）。若 Qt6 未在 PATH，可设置环境变量 `CMAKE_PREFIX_PATH` 指向 Qt6 安装目录。
+
 ### 方式一：Visual Studio 2022
 
 1. 安装 VS2022，勾选「使用 C++ 的桌面开发」；
@@ -122,7 +145,7 @@ weiya/
 2. 安装 Qt6 MinGW 版本；
 3. 运行 `scripts\build_windows_mingw.bat`。
 
-### 打包成绿色版
+### 手动打包成绿色版
 
 在构建目录执行 Qt 自带的依赖打包工具，把 Qt 运行库复制到 exe 同目录：
 
