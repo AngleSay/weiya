@@ -1,0 +1,33 @@
+#pragma once
+#include <QString>
+#include <QStringList>
+#include <cstdint>
+
+namespace dc::fsutil {
+
+// 字节数格式化（B/KB/MB/GB）
+QString formatSize(qint64 bytes);
+
+// 递归统计目录大小（文件字节之和），失败返回 -1
+qint64 directorySize(const QString& path);
+
+// 判断目录是否为空（既无文件也无子目录）
+bool isEmptyDirectory(const QString& path);
+
+// 递归删除目录（先删内容再删目录），返回是否全部成功
+bool removeDirectoryRecursive(const QString& path);
+
+// 删除单个文件，返回是否成功
+bool removeFile(const QString& path);
+
+// 列出本机可扫描的盘符 / 根目录
+// Windows: C:\ D:\ ...；其他平台: "/" 及其挂载点
+QStringList listScannableRoots();
+
+// 路径是否存在且可读
+bool existsReadable(const QString& path);
+
+// 解析路径所在盘符 / 卷（Windows: C:、D:；其他平台: "/"）
+QString driveOf(const QString& path);
+
+} // namespace dc::fsutil

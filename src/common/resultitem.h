@@ -1,0 +1,78 @@
+#pragma once
+#include <QString>
+#include <QColor>
+#include <QDateTime>
+#include <cstdint>
+
+namespace dc {
+
+// 扫描结果大类
+enum class Category {
+    EmptyFolder,    // 空文件夹
+    JunkFile,       // 系统临时 / 缓存 / 日志 / 崩溃转储
+    BrowserCache,   // 浏览器可再生缓存
+    LargeFile,      // 占用较大的文件（人工判断）
+    DuplicateFile,  // 重复文件（内容哈希相同）
+    IdleFile,       // 久未使用 / 低频使用文件（按时间分代）
+    InstalledApp,   // 已安装软件（使用线索）
+    RunningProcess, // 正在运行的进程
+    StartupEntry    // 开机自启项
+};
+
+// 细分类（用于单独勾选与分布图分组）
+enum class SubCategory {
+    EmptyFolder,
+    TempFile,        // 用户/系统临时文件
+    Prefetch,        // 预读取缓存
+    LogFile,         // 系统日志
+    CrashDump,       // 崩溃转储
+    Thumbnail,       // 缩略图缓存
+    RecycleBin,      // 回收站
+    BrowserChrome,   // Chrome 缓存
+    BrowserEdge,     // Edge 缓存
+    LargeFile,       // 大文件
+    DuplicateFile,   // 重复文件
+    IdleActive,      // 活跃：近 30 天内使用
+    IdleLow,         // 低频：30–90 天未使用
+    IdleOld,         // 久未使用：90–180 天
+    IdleStale,       // 长期闲置：180 天以上
+    InstalledApp,    // 已安装软件（线索）
+    ProcSystem,      // 系统关键进程（不建议结束）
+    ProcAgent,       // agent / 更新代理 / 助手类（可禁用候选）
+    ProcUser,        // 普通用户进程
+    StartupReg,      // 注册表开机启动项
+    StartupFolder    // 启动文件夹项
+};
+
+// 对是否必要启动的启发式建议级别
+enum class Advice {
+    Keep,     // 系统关键 / 安全软件，不建议结束
+    Disable,  // agent / 更新代理等，可禁用候选
+    Caution   // 未知 / 普通进程，由人工判断
+};
+
+// 单条扫描结果
+struct ResultItem {
+    Category    category   = Category::JunkFile;
+    SubCategory subCategory = SubCategory::TempFile;
+    QString  path;          // 文件/目录/进程镜像的绝对路径
+    qint64   sizeBytes = 0; // 目录递归占用大小；进程为工作集内存
+    QString  description;   // 归属 / 说明
+    bool     isDirectory = false;
+    bool     selected = false;
+    QString  groupKey;       // 重复文件分组标识（内容哈希）
+    QString  drive;         // 所在盘符 / 卷（如 C:、D:）
+    QDateTime lastUsed;     // 最近使用时间（访问时间优先，退回修改时间）
+    quint64  pid = 0;       // 进程 PID（仅进程条目）
+    QString  source;        // 启动来源：注册表键 / 启动文件夹 / 运行中
+    QString  entryName;     // 注册表值名 / 启动项程序名
+    QString  linkPath;      // 启动文件夹 .lnk 完整路径（注册表项为空）
+    Advice   advice = Advice::Caution; // 建议级别
+};
+
+QString categoryName(Category category);
+QString subCategoryName(SubCategory sub);
+QColor  subCategoryColor(SubCategory sub);
+QString adviceName(Advice advice);
+
+} // namespace dc

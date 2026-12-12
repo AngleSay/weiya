@@ -1,0 +1,87 @@
+#include "resultitem.h"
+
+namespace dc {
+
+QString categoryName(Category category)
+{
+    switch (category) {
+    case Category::EmptyFolder:    return "空文件夹";
+    case Category::JunkFile:       return "垃圾文件";
+    case Category::BrowserCache:   return "浏览器缓存";
+    case Category::LargeFile:      return "大文件";
+    case Category::DuplicateFile:  return "重复文件";
+    case Category::IdleFile:       return "闲置文件";
+    case Category::InstalledApp:   return "已安装软件";
+    case Category::RunningProcess: return "运行进程";
+    case Category::StartupEntry:   return "启动项";
+    }
+    return "未知";
+}
+
+QString subCategoryName(SubCategory sub)
+{
+    switch (sub) {
+    case SubCategory::EmptyFolder:    return "空文件夹";
+    case SubCategory::TempFile:      return "临时文件";
+    case SubCategory::Prefetch:       return "预读取缓存";
+    case SubCategory::LogFile:        return "系统日志";
+    case SubCategory::CrashDump:      return "崩溃转储";
+    case SubCategory::Thumbnail:      return "缩略图缓存";
+    case SubCategory::RecycleBin:     return "回收站";
+    case SubCategory::BrowserChrome:  return "Chrome 缓存";
+    case SubCategory::BrowserEdge:    return "Edge 缓存";
+    case SubCategory::LargeFile:      return "大文件";
+    case SubCategory::DuplicateFile:  return "重复文件";
+    case SubCategory::IdleActive:     return "近期活跃";
+    case SubCategory::IdleLow:         return "低频使用";
+    case SubCategory::IdleOld:         return "久未使用";
+    case SubCategory::IdleStale:       return "长期闲置";
+    case SubCategory::InstalledApp:    return "已安装软件";
+    case SubCategory::ProcSystem:      return "系统进程";
+    case SubCategory::ProcAgent:       return "代理/更新类";
+    case SubCategory::ProcUser:         return "用户进程";
+    case SubCategory::StartupReg:      return "注册表启动项";
+    case SubCategory::StartupFolder:  return "启动文件夹项";
+    }
+    return "未知";
+}
+
+QColor subCategoryColor(SubCategory sub)
+{
+    switch (sub) {
+    case SubCategory::EmptyFolder:    return QColor("#9E9E9E");
+    case SubCategory::TempFile:      return QColor("#4C8BF5");
+    case SubCategory::Prefetch:       return QColor("#26A69A");
+    case SubCategory::LogFile:        return QColor("#8D6E63");
+    case SubCategory::CrashDump:      return QColor("#EF5350");
+    case SubCategory::Thumbnail:      return QColor("#AB47BC");
+    case SubCategory::RecycleBin:     return QColor("#FFA726");
+    case SubCategory::BrowserChrome:  return QColor("#66BB6A");
+    case SubCategory::BrowserEdge:    return QColor("#5C6BC0");
+    case SubCategory::LargeFile:      return QColor("#FF7043");
+    case SubCategory::DuplicateFile:  return QColor("#EC407A");
+    case SubCategory::IdleActive:     return QColor("#4CAF50");
+    case SubCategory::IdleLow:        return QColor("#FFC107");
+    case SubCategory::IdleOld:        return QColor("#FF9800");
+    case SubCategory::IdleStale:      return QColor("#795548");
+    case SubCategory::InstalledApp:   return QColor("#607D8B");
+    case SubCategory::ProcSystem:      return QColor("#90A4AE");
+    case SubCategory::ProcAgent:       return QColor("#FF9800");
+    case SubCategory::ProcUser:        return QColor("#4C8BF5");
+    case SubCategory::StartupReg:      return QColor("#AB47BC");
+    case SubCategory::StartupFolder:   return QColor("#26A69A");
+    }
+    return QColor("#BDBDBD");
+}
+
+QString adviceName(Advice advice)
+{
+    switch (advice) {
+    case Advice::Keep:    return "建议保留";
+    case Advice::Disable: return "可禁用";
+    case Advice::Caution: return "谨慎判断";
+    }
+    return "谨慎判断";
+}
+
+} // namespace dc

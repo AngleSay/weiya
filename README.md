@@ -1,0 +1,172 @@
+# weiya
+
+> 面向 Windows 11、C/D 双盘的本地磁盘清理与自启管理工具，C++17 + Qt6 Widgets 编写，界面采用 macOS（Apple HIG）风格：浅灰背景、白色圆角卡片、系统蓝主按钮、圆角方形复选框。
+
+[![Language](https://img.shields.io/badge/language-C%2B%2B17-blue.svg)](https://en.cppreference.com/w/cpp)
+[![Qt](https://img.shields.io/badge/Qt-6-green.svg)](https://www.qt.io/)
+[![Platform](https://img.shields.io/badge/platform-Windows%2011-lightgrey.svg)](#)
+[![License](https://img.shields.io/badge/license-MIT-orange.svg)](LICENSE)
+
+## 功能概览
+
+- **细分类扫描**：21 个细分类可独立勾选，扫描与分布图都按细分类聚合；取消勾选的分类不参与扫描。
+- **占用分布图**：环形饼图支持「按大类 / 按子类 / 按磁盘」三维切换，可单独筛选 C: 或 D:；0 字节条目（如空目录）在图例中单独标注，不参与扇区绘制。
+- **闲置文件分析**：类比 JVM 新生代 / 老年代思路，按最近使用时间把文件划分为近期活跃、低频使用、久未使用、长期闲置四代。
+- **进程与启动项管理**：枚举后台进程与开机自启项，给出必要性建议，支持结束进程、可逆禁用启动项，以及可开关的实时防护轮询。
+
+## 细分类一览
+
+| 细分类 | 说明 | 默认勾选 |
+|---|---|---|
+| 空文件夹 | 完全为空的目录 | 是 |
+| 临时文件 | 用户/系统临时目录（%TEMP%、%TMP%、Windows\Temp） | 是 |
+| 预读取缓存 | Windows\Prefetch | 是 |
+| 系统日志 | CBS 日志等 | 是 |
+| 崩溃转储 | Minidump、CrashDumps、Memory.dmp | 是 |
+| 缩略图缓存 | thumbcache_*.db | 是 |
+| 回收站 | $Recycle.Bin 内容 | 是 |
+| Chrome 缓存 | Cache、Code Cache、GPUCache、Service Worker 缓存 | 是 |
+| Edge 缓存 | 同上，Edge 各 Profile | 是 |
+| 大文件 | >200MB 文件按大小倒序，人工判断 | 否 |
+| 重复文件 | 大小分组后 SHA-256 内容哈希比对，每组保留原件 | 否 |
+| 近期活跃 | 近 30 天内使用过的文件 | 否 |
+| 低频使用 | 30–90 天未使用 | 否 |
+| 久未使用 | 90–180 天未使用 | 是 |
+| 长期闲置 | 180 天以上未使用 | 是 |
+| 已安装软件 | 安装目录 / 用户目录下的程序线索 | 否 |
+| 代理/更新类 | agent、更新代理、助手、托盘等可禁用候选进程 | 是 |
+| 系统进程 | 系统关键 / 安全软件进程，不建议结束 | 否 |
+| 用户进程 | 普通用户进程，由人工判断 | 否 |
+| 注册表启动项 | HKCU / HKLM / WOW6432 的 Run 开机启动项 | 是 |
+| 启动文件夹项 | 开始菜单启动文件夹中的快捷方式 | 是 |
+
+> 浏览器缓存只清可再生目录，书签（Bookmarks）、密码库（Login Data）、Cookies、扩展设置均不在清理范围。
+
+## 闲置文件分析（类比 JVM 分代）
+
+参考 JVM 新生代 / 老年代的思路，按「最近使用时间」把文件划分成四代：近期活跃、低频使用、久未使用、长期闲置。时间取值优先用文件最后访问时间，不可用时退回最后修改时间；分代阈值、最小收录体积与收录条数均可在扫描器参数中调整。表格新增「最近使用」列，直观展示每个文件的使用时间。
+
+## 占用分布图
+
+扫描完成后，右侧环形饼图支持三种维度切换：**按大类 / 按子类 / 按磁盘**；磁盘下拉可筛选只看 C: 或 D:。图例列出名称、大小与百分比；**0 字节条目（如空目录）单独分组标注**，不参与饼图扇区绘制，中心显示可清理总量。
+
+## 进程与启动项管理
+
+- **进程枚举**：列出当前后台进程的 PID、镜像路径、内存占用与必要性建议。
+- **建议级别（启发式）**：
+  - *建议保留*：系统关键进程与安全软件，受保护不允许结束；
+  - *可禁用*：agent、更新代理、助手、托盘等自启候选；
+  - *谨慎判断*：未知 / 普通用户进程，由人工决定。
+- **结束进程**：勾选进程后一键结束；建议保留类自动跳过并写入日志。
+- **禁用启动项**：注册表 Run 项移除对应值；启动文件夹项移入备份目录（`AppData/Roaming/weiya/disabled-startup`），可恢复。
+- **实时防护**：开启后每 4 秒轮询一次进程，发现「可禁用」候选自启即结束并记录日志；系统关键与未知进程不自动处理。
+
+## 目录结构
+
+```
+weiya/
+├── CMakeLists.txt
+├── LICENSE
+├── README.md
+├── CHANGELOG.md
+├── CONTRIBUTING.md
+├── scripts/
+│   ├── build_windows_vs.bat        # VS2022 + Qt6 构建
+│   └── build_windows_mingw.bat     # MinGW + Qt6 构建
+└── src/
+    ├── common/                      # 公共工具与数据结构
+    │   ├── resultitem.h/.cpp        # 结果条目、分类、建议级别
+    │   ├── filesystemutil.h/.cpp     # 路径枚举、大小统计、删除
+    │   ├── filehash.h/.cpp          # SHA-256 分块哈希
+    │   ├── junkrules.h/.cpp         # Windows 垃圾/浏览器缓存规则
+    │   └── processadvice.h/.cpp      # 进程必要性启发式判定
+    ├── scanner/                     # 扫描器（实现 BaseScanner 接口）
+    │   ├── emptyfolderscanner.*
+    │   ├── junkfilescanner.*
+    │   ├── largefilescanner.*
+    │   ├── duplicatefilescanner.*
+    │   ├── idlefilescanner.*        # 闲置文件按时间分代
+    │   ├── installedappscanner.*    # 已安装软件线索（Windows）
+    │   ├── processscanner.*         # 运行进程枚举（Windows）
+    │   └── startupscanner.*           # 注册表 Run + 启动文件夹（Windows）
+    ├── cleaner/cleaner.*            # 执行删除与安全兜底
+    └── ui/
+        ├── main.cpp
+        ├── apptheme.*               # macOS 风格主题（配色 / 全局 QSS / 字体）
+        ├── mainwindow.*             # 主窗口（细分类勾选 + 维度/磁盘切换）
+        ├── resultmodel.*            # 表格模型，含大类/子类/磁盘聚合
+        ├── piechartwidget.*         # 环形占用分布图（自绘，0 字节单独标注）
+        └── resources/               # qrc 图标资源
+            └── icons/check.svg      # 复选框白色对勾
+```
+
+## 环境依赖
+
+- C++17 编译器：MSVC 2022 或 MinGW-w64
+- Qt 6（Widgets、Concurrent 模块）
+- CMake 3.16+
+
+## 在 Windows 上编译
+
+### 方式一：Visual Studio 2022
+
+1. 安装 VS2022，勾选「使用 C++ 的桌面开发」；
+2. 安装 Qt6，选择 MSVC 对应的组件；
+3. 双击运行 `scripts\build_windows_vs.bat`，或在 Qt Creator 中打开 `CMakeLists.txt` 直接构建。
+
+产物：`build\Release\weiya.exe`
+
+### 方式二：MinGW
+
+1. 安装 MinGW-w64 并加入 PATH；
+2. 安装 Qt6 MinGW 版本；
+3. 运行 `scripts\build_windows_mingw.bat`。
+
+### 打包成绿色版
+
+在构建目录执行 Qt 自带的依赖打包工具，把 Qt 运行库复制到 exe 同目录：
+
+```bat
+windeployqt --release build\Release\weiya.exe
+```
+
+## 安全设计
+
+- 清理前弹窗确认，显示勾选项数量与预计释放空间。
+- 兜底保护：拒绝删除盘根目录、`C:\Windows`、`Program Files`、用户主目录、`ProgramData` 等系统关键位置。
+- 浏览器缓存只清可再生目录，书签（Bookmarks）、密码库（Login Data）、Cookies、扩展设置均不在清理范围。
+- 大文件 / 重复文件需人工勾选，工具不会自动删除。
+
+## 可调参数
+
+- 大文件阈值：`LargeFileScanner::setMinSizeMB()`（默认 200MB）、`setTopN()`（默认 100 条）。
+- 重复文件最小体积：`DuplicateFileScanner::setMinSizeMB()`（默认 1MB）。
+- 闲置分代阈值：`IdleFileScanner::setActiveDays()`（默认 30 天）、`setLowDays()`（90 天）、`setOldDays()`（180 天）；`setMinSizeMB()`（默认 10MB，过滤小文件碎片）、`setTopN()`（默认 200 条）。
+- 软件收录条数：`InstalledAppScanner::setTopN()`（默认 300 条）。
+- 新增垃圾路径：在 `src/common/junkrules.cpp` 的 `systemJunkTargets()` / `browserCacheTargets()` 中追加。
+
+## 路线图
+
+- [ ] 解析注册表 Uninstall 项，补充已安装软件的权威清单与安装时间。
+- [ ] 纳入计划任务、系统服务的自启识别。
+- [ ] 回收站清理改为 `SHFileOperation`「移入回收站」，保留一次撤销机会。
+- [ ] 接入 Win32 进程创建通知，替代当前 4 秒定时轮询。
+- [ ] 扫描规则与阈值迁移到配置文件，免改代码调整。
+
+## 已知限制
+
+- 文件系统通常只保存时间戳、不保存访问次数；「很少使用 / 久未使用」以最后访问时间（退回修改时间）推断。Windows 可关闭最后访问时间更新，此时分类会基于修改时间。
+- 软件活跃度没有可靠的本地启动次数来源，当前枚举安装目录 / 用户目录下的程序目录作为线索，目录修改时间仅作参考。
+- 进程「是否必要」为启发式判定（系统关键 / 安全软件白名单 + agent/更新代理关键词），不是权威结论；白名单与关键词表集中在 `processadvice.cpp`，可按本机情况调整。
+- 结束进程需要对应权限，系统服务、受保护进程可能结束失败；部分操作建议以管理员身份运行。
+- 启动项当前覆盖注册表 Run 键与启动文件夹；计划任务、系统服务的自启识别尚未纳入。实时防护为定时轮询（4 秒），不是内核级进程创建通知。
+- 全盘扫描大文件 / 重复文件 / 闲置文件耗时与磁盘容量、文件数量相关，界面在后台线程扫描，不阻塞 UI。
+- 本工程已在 Linux + Qt6 环境完成编译校验（无警告、无错误，可启动）；Windows 可执行文件需在本机按上述步骤构建。
+
+## 贡献
+
+欢迎 Issue 与 Pull Request，提交规范见 [CONTRIBUTING.md](CONTRIBUTING.md)。
+
+## 许可
+
+本项目基于 [MIT License](LICENSE) 开源。

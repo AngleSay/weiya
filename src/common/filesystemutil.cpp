@@ -1,0 +1,97 @@
+#include "filesystemutil.h"
+
+#include <QDir>
+#include <QFileInfo>
+#include <QFileInfoList>
+#include <QDirIterator>
+
+#ifdef _WIN32
+#include <windows.h>
+#endif
+
+namespace dc::fsutil {
+
+QString formatSize(qint64 bytes)
+{
+    if (bytes < 0) return "0 B";
+    constexpr double KB = 1024.0;
+    double v = static_cast<double>(bytes);
+    QStringList units = {"B", "KB", "MB", "GB", "TB"};
+    int u = 0;
+    while (v >= KB && u < units.size() - 1) {
+        v /= KB;
+        ++u;
+    }
+    return QString("%1 %2").arg(v, 0, 'f', u == 0 ? 0 : 1).arg(units[u]);
+}
+
+qint64 directorySize(const QString& path)
+{
+    QFileInfo fi(path);
+    if (!fi.exists()) return -1;
+    if (fi.isFile()) return fi.size();
+
+    qint64 total = 0;
+    QDirIterator it(path, QDir::Files, QDirIterator::Subdirectories);
+    while (it.hasNext()) {
+        it.next();
+        total += it.fileInfo().size();
+    }
+    return total;
+}
+
+bool isEmptyDirectory(const QString& path)
+{
+    QDir dir(path);
+    if (!dir.exists()) return false;
+    return dir.entryList(QDir::AllEntries | QDir::NoDotAndDotDot).isEmpty();
+}
+
+bool removeDirectoryRecursive(const QString& path)
+{
+    QDir dir(path);
+    if (!dir.exists()) return true;
+    return dir.removeRecursively();
+}
+
+bool removeFile(const QString& path)
+{
+    return QFile::remove(path);
+}
+
+bool existsReadable(const QString& path)
+{
+    QFileInfo fi(path);
+    return fi.exists() && fi.isReadable();
+}
+
+QString driveOf(const QString& path)
+{
+#ifdef _WIN32
+    if (path.size() >= 2 && path.at(1) == QLatin1Char(':')) {
+        return path.left(2).toUpper();
+    }
+    return "其他";
+#else
+    Q_UNUSED(path);
+    return "/";
+#endif
+}
+
+QStringList listScannableRoots()
+{
+    QStringList roots;
+#ifdef _WIN32
+    for (char c = 'A'; c <= 'Z'; ++c) {
+        QString drive = QString("%1:/").arg(c);
+        if (QFileInfo::exists(drive)) {
+            roots << drive;
+        }
+    }
+#else
+    roots << "/";
+#endif
+    return roots;
+}
+
+} // namespace dc::fsutil

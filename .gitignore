@@ -1,0 +1,23 @@
+# 构建产物
+build/
+dist/
+CMakeCache.txt
+CMakeFiles/
+*.o
+*.obj
+*.exe
+*.dll
+*.lib
+*.pdb
+*.qmake.stash
+
+# 编辑器 / IDE
+.vscode/
+.idea/
+*.user
+*.pro.user
+*.pro.user.*
+*.swp
+
+# 打包产物
+*.zip
