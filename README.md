@@ -121,6 +121,9 @@ weiya/
 ├── README.md
 ├── CHANGELOG.md
 ├── CONTRIBUTING.md
+├── .github/
+│   └── workflows/
+│       └── build-windows.yml       # GitHub Actions：云端 Windows 打包绿色版
 ├── config/
 │   └── junk-rules.json            # 外置清理规则（可追加扫描目标）
 ├── docs/
@@ -206,6 +209,15 @@ scripts\build.bat mingw      REM 强制使用 MinGW-w64
 windeployqt --release build\Release\weiya.exe
 ```
 
+### CI 自动打包（无需本机环境）
+
+Windows 绿色版也可由云端 CI 直接构建，本机不用安装 Qt 或编译器：
+
+- 工作流：`.github/workflows/build-windows.yml`，运行在 GitHub 托管的 **Windows** runner（`windows-latest`），自动安装 Qt6（MSVC 2022 x64）、CMake 编译 Release，并经 `windeployqt` 打包。
+- 触发方式：推送到 `main`、推送 `v*` 标签，或在 Actions 页面手动 `Run workflow`。
+- 产物：`weiya-windows-x64` 绿色版压缩包（含 `weiya.exe` 与 `config/junk-rules.json`），在流水线的 **Artifacts** 中下载。
+- 说明：GitCode 自带共享 runner 为 Linux 容器，无法产出 Windows 可执行文件；GitCode 仓库作为代码镜像，Windows 安装包统一由 GitHub Actions 构建。
+
 ## 安全设计
 
 - 清理前弹窗确认，显示勾选项数量与预计释放空间。
@@ -245,7 +257,7 @@ windeployqt --release build\Release\weiya.exe
 - 结束进程需要对应权限，系统服务、受保护进程可能结束失败；部分操作建议以管理员身份运行。
 - 启动项当前覆盖注册表 Run 键与启动文件夹；计划任务、系统服务的自启识别尚未纳入。实时防护为定时轮询（4 秒），不是内核级进程创建通知。
 - 全盘扫描大文件 / 重复文件 / 闲置文件耗时与磁盘容量、文件数量相关，界面在后台线程扫描，不阻塞 UI。
-- 本工程已在 Linux + Qt6 环境完成编译校验（无警告、无错误，可启动）；Windows 可执行文件需在本机按上述步骤构建。
+- 早期版本曾在 Linux + Qt6 环境编译通过；后续 P1 改动尚未在 Qt6 环境完成完整编译复核，首次 Windows 包由 CI 工作流构建时统一验证编译结果。
 
 ## 贡献
 

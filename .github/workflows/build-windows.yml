@@ -1,0 +1,52 @@
+name: Build Windows Portable
+
+# 在云端托管的 Windows 环境中编译 Release、用 windeployqt 打成绿色版并上传产物。
+# 本机无需安装任何 Qt / 编译器。GitCode 自带共享 runner 为 Linux 容器，无法产出
+# Windows 可执行文件，因此 Windows 包统一由本 GitHub Actions 工作流构建。
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  workflow_dispatch:
+
+env:
+  APP_NAME: weiya
+  QT_VERSION: "6.7.3"
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install Qt6 (MSVC 2022 x64)
+        uses: jurplel/install-qt-action@v4
+        with:
+          version: ${{ env.QT_VERSION }}
+          arch: win64_msvc2022_64
+          # Widgets / Concurrent 属于 qtbase，无需额外 modules
+          cache: true
+
+      - name: Configure CMake
+        run: cmake -S . -B build -G "Visual Studio 17 2022" -A x64
+
+      - name: Build Release
+        run: cmake --build build --config Release --parallel
+
+      - name: Prepare portable package
+        shell: pwsh
+        run: |
+          $pkg = "dist/$env:APP_NAME"
+          New-Item -ItemType Directory -Force -Path "$pkg/config" | Out-Null
+          Copy-Item "build/Release/$env:APP_NAME.exe" "$pkg/"
+          Copy-Item "config/junk-rules.json" "$pkg/config/"
+          windeployqt --release --no-translations "$pkg/$env:APP_NAME.exe"
+
+      - name: Upload portable artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ env.APP_NAME }}-windows-x64
+          path: dist/${{ env.APP_NAME }}
+          retention-days: 14
