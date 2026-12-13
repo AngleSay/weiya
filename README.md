@@ -1,6 +1,6 @@
 # 薇雅（weiya）
 
-> 面向 Windows 11、C/D 双盘的本地磁盘清理与自启管理工具，C++17 + Qt6 Widgets 编写，界面采用 macOS（Apple HIG）风格：浅灰背景、白色圆角卡片、系统蓝主按钮、圆角方形复选框。`weiya` 为仓库代号，产品展示名「薇雅」。
+> 面向 Windows 11、C/D 双盘的本地磁盘清理与自启管理工具，C++17 + Qt6 Widgets 编写，界面采用腾讯电脑管家风格：浅色左侧导航、明亮蓝白内容区、腾讯蓝实心主按钮、白色圆角卡片与圆角方形复选框。`weiya` 为仓库代号，产品展示名「薇雅」。
 
 [![Language](https://img.shields.io/badge/language-C%2B%2B17-blue.svg)](https://en.cppreference.com/w/cpp)
 [![Qt](https://img.shields.io/badge/Qt-6-green.svg)](https://www.qt.io/)
@@ -19,7 +19,7 @@
 
 ## 截图
 
-> 界面截图待补充（macOS 风格主窗口），图片放在 `docs/screenshots/` 目录。
+> 界面截图待补充（腾讯管家风格主窗口），图片放在 `docs/screenshots/` 目录。
 
 | 主窗口 | 占用分布图 | 进程与启动项 |
 |---|---|---|
@@ -158,8 +158,8 @@ weiya/
     ├── cleaner/cleaner.*            # 执行删除与安全兜底
     └── ui/
         ├── main.cpp
-        ├── apptheme.*               # macOS 风格主题（配色 / 全局 QSS / 字体）
-        ├── mainwindow.*             # 主窗口（双标签 + 细分类勾选 + 维度/磁盘切换）
+        ├── apptheme.*               # 腾讯管家风格主题（配色 / 全局 QSS / 字体）
+        ├── mainwindow.*             # 主窗口（左侧导航 + 四页 + 细分类勾选 + 维度/磁盘切换）
         ├── resultmodel.*            # 表格模型，含大类/子类/磁盘聚合
         ├── profilepanel.*           # 个人资料面板（查看/定位/打开/复制/删除/导出）
         ├── piechartwidget.*         # 环形占用分布图（自绘，0 字节单独标注）

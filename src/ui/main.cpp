@@ -5,7 +5,7 @@
 int main(int argc, char* argv[])
 {
     QApplication app(argc, argv);
-    dc::applyAppleStyle(app);
+    dc::applyTencentStyle(app);
 
     dc::MainWindow window;
     window.show();

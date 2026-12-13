@@ -4,7 +4,7 @@ class QApplication;
 
 namespace dc {
 
-// 应用 macOS（Apple HIG）风格：配色、圆角卡片、控件样式与全局字体。
-void applyAppleStyle(QApplication& app);
+// 应用腾讯电脑管家风格：浅色左侧导航、明亮蓝白内容区、腾讯蓝实心主按钮与圆角卡片。
+void applyTencentStyle(QApplication& app);
 
 } // namespace dc
