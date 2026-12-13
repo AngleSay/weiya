@@ -1,0 +1,53 @@
+{
+  "comment": "weiya 外置清理规则。可在不改代码的前提下增删扫描目标；路径支持 %VAR% 环境变量。sub 取值与程序内 SubCategory 对应。内置默认规则在文件缺失或解析失败时兜底生效。",
+  "targets": [
+    {
+      "path": "%WINDIR%\\SoftwareDistribution\\Download",
+      "description": "Windows Update 下载缓存（已安装更新的安装包）",
+      "sub": "UpdateCache",
+      "recursive": true
+    },
+    {
+      "path": "%APPDATA%\\npm-cache",
+      "description": "npm 包缓存（可重新下载）",
+      "sub": "DevCache",
+      "recursive": true
+    },
+    {
+      "path": "%USERPROFILE%\\.npm",
+      "description": "npm 临时与缓存目录",
+      "sub": "DevCache",
+      "recursive": true
+    },
+    {
+      "path": "%LOCALAPPDATA%\\pip\\Cache",
+      "description": "pip 下载缓存（可重新下载）",
+      "sub": "DevCache",
+      "recursive": true
+    },
+    {
+      "path": "%USERPROFILE%\\.gradle\\caches",
+      "description": "Gradle 依赖缓存（清理后需重新下载依赖）",
+      "sub": "DevCache",
+      "recursive": true
+    },
+    {
+      "path": "%USERPROFILE%\\.m2\\repository",
+      "description": "Maven 本地仓库（清理后需重新下载依赖，建议谨慎）",
+      "sub": "DevCache",
+      "recursive": true
+    },
+    {
+      "path": "%LOCALAPPDATA%\\Yarn\\Cache",
+      "description": "Yarn 包缓存（可重新下载）",
+      "sub": "DevCache",
+      "recursive": true
+    },
+    {
+      "path": "%LOCALAPPDATA%\\go-build",
+      "description": "Go 构建缓存（可重新编译生成）",
+      "sub": "DevCache",
+      "recursive": true
+    }
+  ]
+}

@@ -31,6 +31,13 @@ enum class SubCategory {
     RecycleBin,      // 回收站
     BrowserChrome,   // Chrome 缓存
     BrowserEdge,     // Edge 缓存
+    UpdateCache,     // Windows Update 下载缓存
+    DevCache,        // 开发工具缓存（npm/pip/gradle/maven 等）
+    BrokenShortcut,  // 失效快捷方式
+    ChatCache,       // 聊天软件可再生缓存（不含聊天记录）
+    SiteData,        // 浏览器可再生站点数据（不含 Cookies/密码/书签）
+    RegOrphan,       // 注册表孤儿卸载项
+    PrivacyTrace,    // 隐私痕迹（最近文档 / 访问记录等）
     LargeFile,       // 大文件
     DuplicateFile,   // 重复文件
     IdleActive,      // 活跃：近 30 天内使用

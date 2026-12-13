@@ -18,6 +18,8 @@ set(SOURCES
     src/common/junkrules.cpp
     src/common/resultitem.cpp
     src/common/processadvice.cpp
+    src/common/systeminfo.cpp
+    src/common/ruleconfig.cpp
     src/scanner/emptyfolderscanner.cpp
     src/scanner/junkfilescanner.cpp
     src/scanner/largefilescanner.cpp
@@ -26,6 +28,10 @@ set(SOURCES
     src/scanner/installedappscanner.cpp
     src/scanner/processscanner.cpp
     src/scanner/startupscanner.cpp
+    src/scanner/shortcutscanner.cpp
+    src/scanner/chatcachescanner.cpp
+    src/scanner/regorphanscanner.cpp
+    src/scanner/privacytracescanner.cpp
     src/scanner/protecteddatascanner.cpp
     src/cleaner/cleaner.cpp
     src/ui/main.cpp

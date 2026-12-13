@@ -29,16 +29,25 @@ static QList<JunkTarget> browserProfileTargets(const QString& userDataDir,
         ud.entryList(QStringList{"Default", "Profile *"}, QDir::Directories);
 
     const QStringList cacheSubDirs = {
-        "Cache", "Code Cache", "GPUCache", "Service Worker\\CacheStorage"
+        "Cache", "Code Cache", "GPUCache",
+        "Service Worker\\CacheStorage", "Service Worker\\Database",
+        "Local Storage", "IndexedDB", "File System"
+    };
+
+    // 站点数据类子目录单独归类（不含 Cookies / 密码 / 书签）
+    const QStringList siteDataDirs = {
+        "Service Worker\\Database", "Local Storage", "IndexedDB", "File System"
     };
 
     for (const QString& profile : profiles) {
         for (const QString& subDir : cacheSubDirs) {
             QString p = ud.absoluteFilePath(profile + "\\" + subDir);
             if (QFileInfo::exists(p)) {
+                const SubCategory itemSub = siteDataDirs.contains(subDir)
+                    ? SubCategory::SiteData : sub;
                 out.push_back({p, {},
                                QString("%1 · %2 缓存").arg(browserName, profile),
-                               Category::BrowserCache, sub, true});
+                               Category::BrowserCache, itemSub, true});
             }
         }
     }
@@ -79,6 +88,34 @@ QList<JunkTarget> systemJunkTargets()
 
     // 回收站
     out.push_back({"C:\\$Recycle.Bin", {}, "回收站", Category::JunkFile, SubCategory::RecycleBin, true});
+
+    // Windows Update 下载缓存（已安装更新的安装包）
+    out.push_back({winDir + "\\SoftwareDistribution\\Download", {},
+                   "Windows Update 下载缓存", Category::JunkFile, SubCategory::UpdateCache, true});
+#endif
+    return out;
+}
+
+QList<JunkTarget> devCacheTargets()
+{
+    QList<JunkTarget> out;
+#ifdef _WIN32
+    const QString home = env("USERPROFILE");
+    const QString local = env("LOCALAPPDATA");
+    const QString appData = env("APPDATA");
+
+    if (!appData.isEmpty()) {
+        out.push_back({appData + "\\npm-cache", {}, "npm 包缓存", Category::JunkFile, SubCategory::DevCache, true});
+    }
+    if (!local.isEmpty()) {
+        out.push_back({local + "\\pip\\Cache", {}, "pip 下载缓存", Category::JunkFile, SubCategory::DevCache, true});
+        out.push_back({local + "\\go-build", {}, "Go 构建缓存", Category::JunkFile, SubCategory::DevCache, true});
+    }
+    if (!home.isEmpty()) {
+        out.push_back({home + "\\.gradle\\caches", {}, "Gradle 依赖缓存", Category::JunkFile, SubCategory::DevCache, true});
+        out.push_back({home + "\\.m2\\repository", {}, "Maven 本地仓库（清理后需重新下载依赖）",
+                       Category::JunkFile, SubCategory::DevCache, true});
+    }
 #endif
     return out;
 }

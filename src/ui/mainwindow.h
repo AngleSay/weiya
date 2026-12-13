@@ -39,6 +39,8 @@ private:
     void refreshChart();
     void refreshDriveCombo();
     QSet<SubCategory> enabledSubs() const;
+    QString selectedDrive() const;
+    QStringList rootsForSelectedDrive() const;
     void appendLog(const QString& message);
 
     QHash<SubCategory, QCheckBox*> subChecks_;
@@ -53,6 +55,7 @@ private:
     QProgressBar* progress    = nullptr;
     QLabel* statusLabel       = nullptr;
     QLabel* summaryLabel       = nullptr;
+    QLabel* sysInfoLabel       = nullptr;
     QTableView* table         = nullptr;
     PieChartWidget* pie_      = nullptr;
     QComboBox* comboDim      = nullptr;

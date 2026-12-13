@@ -31,6 +31,13 @@ QString subCategoryName(SubCategory sub)
     case SubCategory::RecycleBin:     return "回收站";
     case SubCategory::BrowserChrome:  return "Chrome 缓存";
     case SubCategory::BrowserEdge:    return "Edge 缓存";
+    case SubCategory::UpdateCache:    return "Update 缓存";
+    case SubCategory::DevCache:       return "开发缓存";
+    case SubCategory::BrokenShortcut: return "失效快捷方式";
+    case SubCategory::ChatCache:      return "聊天缓存";
+    case SubCategory::SiteData:       return "站点数据缓存";
+    case SubCategory::RegOrphan:      return "注册表孤儿项";
+    case SubCategory::PrivacyTrace:   return "隐私痕迹";
     case SubCategory::LargeFile:      return "大文件";
     case SubCategory::DuplicateFile:  return "重复文件";
     case SubCategory::IdleActive:     return "近期活跃";
@@ -64,6 +71,13 @@ QColor subCategoryColor(SubCategory sub)
     case SubCategory::RecycleBin:     return QColor("#FFA726");
     case SubCategory::BrowserChrome:  return QColor("#66BB6A");
     case SubCategory::BrowserEdge:    return QColor("#5C6BC0");
+    case SubCategory::UpdateCache:    return QColor("#00ACC1");
+    case SubCategory::DevCache:       return QColor("#7E57C2");
+    case SubCategory::BrokenShortcut: return QColor("#9E9E9E");
+    case SubCategory::ChatCache:      return QColor("#43A047");
+    case SubCategory::SiteData:       return QColor("#26A69A");
+    case SubCategory::RegOrphan:      return QColor("#8D6E63");
+    case SubCategory::PrivacyTrace:   return QColor("#795548");
     case SubCategory::LargeFile:      return QColor("#FF7043");
     case SubCategory::DuplicateFile:  return QColor("#EC407A");
     case SubCategory::IdleActive:     return QColor("#4CAF50");

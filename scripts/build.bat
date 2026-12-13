@@ -88,6 +88,8 @@ if errorlevel 1 (
 if exist dist\weiya rmdir /s /q dist\weiya
 mkdir dist\weiya
 copy /y "!EXE!" dist\weiya\ >nul
+mkdir dist\weiya\config
+copy /y config\junk-rules.json dist\weiya\config\ >nul
 windeployqt --release --no-translations "dist\weiya\weiya.exe"
 if errorlevel 1 goto :fail
 

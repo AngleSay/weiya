@@ -9,9 +9,11 @@
 
 ## 功能概览
 
-- **细分类扫描**：21 个细分类可独立勾选，扫描与分布图都按细分类聚合；取消勾选的分类不参与扫描。
+- **细分类扫描**：28 个细分类可独立勾选，扫描与分布图都按细分类聚合；取消勾选的分类不参与扫描。
+- **磁盘范围选择**：默认扫描全部磁盘，可在下拉中选择单个 C: / D: / 其他盘；分布图磁盘筛选与扫描范围一致。
 - **占用分布图**：环形饼图支持「按大类 / 按子类 / 按磁盘」三维切换，可单独筛选 C: 或 D:；0 字节条目（如空目录）在图例中单独标注，不参与扇区绘制。
 - **闲置文件分析**：类比 JVM 新生代 / 老年代思路，按最近使用时间把文件划分为近期活跃、低频使用、久未使用、长期闲置四代。
+- **系统与品牌识别**：采集系统版本、整机制造商 / 型号并归类厂商系（如小米/红米、联想、华为等）；厂商自家配套进程（驱动 / 控温 / 控制中心）标记为谨慎，不误杀。
 - **进程与启动项管理**：枚举后台进程与开机自启项，给出必要性建议，支持结束进程、可逆禁用启动项，以及可开关的实时防护轮询。
 - **个人资料面板**：集中展示浏览器书签、保存密码、Cookie、聊天记录与工作文档，支持查看、定位、打开、复制路径、手动删除与导出清单；这些数据永不参与自动清理。
 
@@ -36,6 +38,13 @@
 | 回收站 | $Recycle.Bin 内容 | 是 |
 | Chrome 缓存 | Cache、Code Cache、GPUCache、Service Worker 缓存 | 是 |
 | Edge 缓存 | 同上，Edge 各 Profile | 是 |
+| Update 缓存 | Windows Update 已安装更新的下载缓存（SoftwareDistribution\Download） | 是 |
+| 开发缓存 | npm / pip / gradle / maven / yarn / go 等可再生依赖与构建缓存 | 是 |
+| 失效快捷方式 | 桌面、开始菜单中目标已不存在的 .lnk | 是 |
+| 聊天缓存 | 微信 / QQ 账号目录下的可再生缓存子目录（不含消息库） | 是 |
+| 站点数据缓存 | 浏览器 Local Storage / IndexedDB / Service Worker 数据库等可再生站点数据（不含 Cookies / 密码 / 书签） | 是 |
+| 注册表孤儿项 | 卸载后残留的 Uninstall 注册表项线索（程序文件已不存在），仅扫描不自动删除 | 否 |
+| 隐私痕迹 | 最近打开的文档 / 访问记录快捷方式，人工勾选清理 | 否 |
 | 大文件 | >200MB 文件按大小倒序，人工判断 | 否 |
 | 重复文件 | 大小分组后 SHA-256 内容哈希比对，每组保留原件 | 否 |
 | 近期活跃 | 近 30 天内使用过的文件 | 否 |
@@ -51,21 +60,31 @@
 
 > 浏览器缓存只清可再生目录，书签（Bookmarks）、密码库（Login Data）、Cookies、扩展设置均不在清理范围。
 
+## 外置清理规则
+
+除内置默认规则外，扫描目标可通过可执行目录下的 `config/junk-rules.json` 追加，**无需改代码、重新编译**：
+
+- 每条规则含 `path`（支持 `%VAR%` 环境变量）、`nameFilter`、`description`、`sub`、`recursive`；
+- `sub` 取值对应程序内细分类（如 `UpdateCache`、`DevCache`、`BrowserChrome`）；
+- 配置缺失或解析失败时回退内置默认规则；内置与外置指向同一目录时按路径自动去重。
+
+内置兜底规则集中在 `src/common/junkrules.cpp`，外置配置解析在 `src/common/ruleconfig.cpp`。
+
 ## 闲置文件分析（类比 JVM 分代）
 
 参考 JVM 新生代 / 老年代的思路，按「最近使用时间」把文件划分成四代：近期活跃、低频使用、久未使用、长期闲置。时间取值优先用文件最后访问时间，不可用时退回最后修改时间；分代阈值、最小收录体积与收录条数均可在扫描器参数中调整。表格新增「最近使用」列，直观展示每个文件的使用时间。
 
 ## 占用分布图
 
-扫描完成后，右侧环形饼图支持三种维度切换：**按大类 / 按子类 / 按磁盘**；磁盘下拉可筛选只看 C: 或 D:。图例列出名称、大小与百分比；**0 字节条目（如空目录）单独分组标注**，不参与饼图扇区绘制，中心显示可清理总量。
+扫描前可在磁盘下拉选择**全部磁盘**或单个 C: / D: / 其他盘，扫描范围与分布图筛选一致。扫描完成后，右侧环形饼图支持三种维度切换：**按大类 / 按子类 / 按磁盘**；图例列出名称、大小与百分比；**0 字节条目（如空目录）单独分组标注**，不参与饼图扇区绘制，中心显示可清理总量。
 
 ## 进程与启动项管理
 
-- **进程枚举**：列出当前后台进程的 PID、镜像路径、内存占用与必要性建议。
+- **进程枚举**：列出当前后台进程的 PID、镜像路径、内存占用与必要性建议；顶部展示系统版本与整机品牌机型（归类厂商系）。
 - **建议级别（启发式）**：
   - *建议保留*：系统关键进程与安全软件，受保护不允许结束；
   - *可禁用*：agent、更新代理、助手、托盘等自启候选；
-  - *谨慎判断*：未知 / 普通用户进程，由人工决定。
+  - *谨慎判断*：未知 / 普通用户进程，以及厂商自家配套进程（驱动 / 控温 / 键鼠 / 控制中心），由人工决定，避免误杀。
 - **结束进程**：勾选进程后一键结束；建议保留类自动跳过并写入日志。
 - **禁用启动项**：注册表 Run 项移除对应值；启动文件夹项移入备份目录（`AppData/Roaming/weiya/disabled-startup`），可恢复。
 - **实时防护**：开启后每 4 秒轮询一次进程，发现「可禁用」候选自启即结束并记录日志；系统关键与未知进程不自动处理。
@@ -102,6 +121,8 @@ weiya/
 ├── README.md
 ├── CHANGELOG.md
 ├── CONTRIBUTING.md
+├── config/
+│   └── junk-rules.json            # 外置清理规则（可追加扫描目标）
 ├── docs/
 │   └── screenshots/               # 界面截图占位
 ├── scripts/
@@ -113,8 +134,10 @@ weiya/
     │   ├── resultitem.h/.cpp        # 结果条目、分类、建议级别
     │   ├── filesystemutil.h/.cpp     # 路径枚举、大小统计、删除
     │   ├── filehash.h/.cpp          # SHA-256 分块哈希
-    │   ├── junkrules.h/.cpp         # Windows 垃圾/浏览器缓存规则
-    │   └── processadvice.h/.cpp      # 进程必要性启发式判定
+    │   ├── junkrules.h/.cpp         # Windows 垃圾/浏览器/开发缓存内置规则
+    │   ├── ruleconfig.h/.cpp        # 外置 junk-rules.json 解析与环境变量展开
+    │   ├── systeminfo.h/.cpp        # 系统版本、制造商/型号与厂商系识别
+    │   └── processadvice.h/.cpp      # 进程必要性启发式判定（含厂商配套保护）
     ├── scanner/                     # 扫描器（实现 BaseScanner 接口）
     │   ├── emptyfolderscanner.*
     │   ├── junkfilescanner.*
@@ -124,6 +147,10 @@ weiya/
     │   ├── installedappscanner.*    # 已安装软件线索（Windows）
     │   ├── processscanner.*         # 运行进程枚举（Windows）
     │   ├── startupscanner.*           # 注册表 Run + 启动文件夹（Windows）
+    │   ├── shortcutscanner.*         # 失效快捷方式扫描（Windows）
+    │   ├── chatcachescanner.*        # 聊天软件可再生缓存（Windows）
+    │   ├── regorphanscanner.*        # 注册表孤儿卸载项线索（Windows）
+    │   ├── privacytracescanner.*    # 最近文档/访问痕迹（Windows）
     │   └── protecteddatascanner.*    # 个人资料：书签/密码/Cookie/聊天/文档（Windows）
     ├── cleaner/cleaner.*            # 执行删除与安全兜底
     └── ui/
@@ -182,8 +209,10 @@ windeployqt --release build\Release\weiya.exe
 ## 安全设计
 
 - 清理前弹窗确认，显示勾选项数量与预计释放空间。
-- 兜底保护：拒绝删除盘根目录、`C:\Windows`、`Program Files`、用户主目录、`ProgramData` 等系统关键位置。
+- 兜底保护：拒绝删除盘根目录、`C:\Windows`、`Program Files`、用户主目录、`ProgramData` 等系统关键位置；其中明确可再生的系统缓存（Windows\Temp、SoftwareDistribution\Download、Prefetch 等）与用户目录下的开发缓存单独列入清理白名单。
 - 浏览器缓存只清可再生目录，书签（Bookmarks）、密码库（Login Data）、Cookies、扩展设置均不在清理范围。
+- 聊天缓存只收集账号目录下的缓存子目录，不触碰消息库（Msg）；站点数据不含 Cookies、密码与书签。
+- 厂商自家配套进程（驱动 / 控温 / 键鼠 / 控制中心）不自动结束，需人工判断。
 - 个人资料（书签 / 密码库 / Cookie / 聊天记录 / 工作文档）在清理器层直接拒绝删除，只能在「个人资料」面板由用户手动处理。
 - 大文件 / 重复文件需人工勾选，工具不会自动删除。
 
@@ -193,15 +222,20 @@ windeployqt --release build\Release\weiya.exe
 - 重复文件最小体积：`DuplicateFileScanner::setMinSizeMB()`（默认 1MB）。
 - 闲置分代阈值：`IdleFileScanner::setActiveDays()`（默认 30 天）、`setLowDays()`（90 天）、`setOldDays()`（180 天）；`setMinSizeMB()`（默认 10MB，过滤小文件碎片）、`setTopN()`（默认 200 条）。
 - 软件收录条数：`InstalledAppScanner::setTopN()`（默认 300 条）。
-- 新增垃圾路径：在 `src/common/junkrules.cpp` 的 `systemJunkTargets()` / `browserCacheTargets()` 中追加。
+- 新增垃圾路径：优先在 `config/junk-rules.json` 追加（免编译）；内置兜底规则在 `src/common/junkrules.cpp` 的 `systemJunkTargets()` / `browserCacheTargets()` / `devCacheTargets()`。
 
 ## 路线图
 
+- [x] P1：聊天软件可再生缓存、浏览器站点数据细分、注册表孤儿卸载项线索、隐私痕迹扫描。
+- [x] 系统版本与整机品牌机型识别，厂商自家配套进程标记为谨慎、避免误杀。
 - [ ] 解析注册表 Uninstall 项，补充已安装软件的权威清单与安装时间。
+- [ ] 厂商预装软件 / 服务专项规则：按识别出的厂商系整理预装缓存与可禁用代理。
+- [ ] 注册表孤儿项支持一键清理（先备份注册表项）。
 - [ ] 纳入计划任务、系统服务的自启识别。
 - [ ] 回收站清理改为 `SHFileOperation`「移入回收站」，保留一次撤销机会。
 - [ ] 接入 Win32 进程创建通知，替代当前 4 秒定时轮询。
-- [ ] 扫描规则与阈值迁移到配置文件，免改代码调整。
+- [x] 扫描规则外置到 `config/junk-rules.json`，免改代码追加扫描目标；扫描阈值仍在代码参数中。
+- [ ] 扫描阈值（大文件/闲置分代等）也迁移到配置文件。
 
 ## 已知限制
 

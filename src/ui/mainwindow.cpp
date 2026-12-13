@@ -3,6 +3,7 @@
 #include "profilepanel.h"
 #include "piechartwidget.h"
 #include "filesystemutil.h"
+#include "systeminfo.h"
 #include "cleaner/cleaner.h"
 
 #include "scanner/basescanner.h"
@@ -14,6 +15,10 @@
 #include "scanner/installedappscanner.h"
 #include "scanner/processscanner.h"
 #include "scanner/startupscanner.h"
+#include "scanner/shortcutscanner.h"
+#include "scanner/chatcachescanner.h"
+#include "scanner/regorphanscanner.h"
+#include "scanner/privacytracescanner.h"
 
 #include <QCheckBox>
 #include <QPushButton>
@@ -49,6 +54,13 @@ static const struct SubEntry {
     {SubCategory::RecycleBin,     true},
     {SubCategory::BrowserChrome,  true},
     {SubCategory::BrowserEdge,   true},
+    {SubCategory::UpdateCache,    true},
+    {SubCategory::DevCache,       true},
+    {SubCategory::BrokenShortcut, true},
+    {SubCategory::ChatCache,      true},
+    {SubCategory::SiteData,       true},
+    {SubCategory::RegOrphan,     false},
+    {SubCategory::PrivacyTrace,   false},
     {SubCategory::LargeFile,      false},
     {SubCategory::DuplicateFile,  false},
     {SubCategory::IdleActive,      false},
@@ -76,6 +88,20 @@ void MainWindow::buildUi()
     auto* root = new QVBoxLayout(cleanTab);
     root->setContentsMargins(16, 16, 16, 16);
     root->setSpacing(14);
+
+    // ---- 系统与机型信息（系统版本 / 品牌厂商 / 架构） ----
+    sysInfoLabel = new QLabel(this);
+    sysInfoLabel->setObjectName("secondary");
+    {
+        const sysinfo::SysInfo info = sysinfo::collect();
+        const QString machine = info.model.isEmpty()
+            ? info.manufacturer
+            : info.manufacturer + " " + info.model;
+        sysInfoLabel->setText(
+            QString("系统：%1    机型：%2（%3）    架构：%4")
+                .arg(info.osCaption, machine, info.vendor, info.arch));
+    }
+    root->addWidget(sysInfoLabel);
 
     // ---- 卡片：扫描范围（细分类勾选） ----
     auto* scopeCard = new QFrame;
@@ -214,6 +240,8 @@ void MainWindow::buildUi()
     connect(comboDrive, QOverload<int>::of(&QComboBox::currentIndexChanged),
             this, [this] { refreshChart(); });
     connect(model_, &ResultModel::dataChanged, this, [this] { refreshSummary(); });
+
+    refreshDriveCombo();
 }
 
 QSet<SubCategory> MainWindow::enabledSubs() const
@@ -237,7 +265,8 @@ void MainWindow::onScan()
     statusLabel->setText("正在扫描…");
 
     const QSet<SubCategory> enabled = enabledSubs();
-    const QStringList roots = fsutil::listScannableRoots();
+    const QStringList roots = rootsForSelectedDrive();
+    const QString selectedDriveName = selectedDrive();
 
     auto* watcher = new QFutureWatcher<QList<ResultItem>>(this);
     connect(watcher, &QFutureWatcher<QList<ResultItem>>::finished, this, [this, watcher] {
@@ -267,12 +296,31 @@ void MainWindow::onScan()
         scanners << new InstalledAppScanner();
         scanners << new ProcessScanner();
         scanners << new StartupScanner();
+        scanners << new ShortcutScanner();
+        scanners << new ChatCacheScanner();
+        scanners << new RegOrphanScanner();
+        scanners << new PrivacyTraceScanner();
 
         for (BaseScanner* s : scanners) {
             s->setRoots(roots);
             s->setEnabledSubs(enabled);
             s->scan(out, nullptr);
             delete s;
+        }
+
+        // 兜底补全条目所属磁盘
+        for (ResultItem& it : out) {
+            if (it.drive.isEmpty()) it.drive = fsutil::driveOf(it.path);
+        }
+
+        // 单盘筛选：文件类条目按磁盘匹配；进程 / 启动项等全局项（drive 为空）保留
+        if (!selectedDriveName.isEmpty()) {
+            QList<ResultItem> kept;
+            for (const ResultItem& it : out) {
+                if (!it.drive.isEmpty() && it.drive != selectedDriveName) continue;
+                kept << it;
+            }
+            out = kept;
         }
         return out;
     });
@@ -404,10 +452,33 @@ void MainWindow::refreshDriveCombo()
     comboDrive->blockSignals(true);
     comboDrive->clear();
     comboDrive->addItem("全部磁盘");
-    for (const QString& d : model_->drives()) comboDrive->addItem(d);
+
+    QStringList drives;
+    for (const QString& r : fsutil::listScannableRoots()) {
+        const QString d = fsutil::driveOf(r);
+        if (!drives.contains(d)) drives << d;
+    }
+    for (const QString& d : model_->drives()) {
+        if (!drives.contains(d)) drives << d;
+    }
+    for (const QString& d : drives) comboDrive->addItem(d);
+
     int idx = comboDrive->findText(current);
     comboDrive->setCurrentIndex(idx >= 0 ? idx : 0);
     comboDrive->blockSignals(false);
+}
+
+QString MainWindow::selectedDrive() const
+{
+    if (!comboDrive || comboDrive->currentIndex() <= 0) return {};
+    return comboDrive->currentText();
+}
+
+QStringList MainWindow::rootsForSelectedDrive() const
+{
+    const QString d = selectedDrive();
+    if (d.isEmpty()) return fsutil::listScannableRoots();
+    return QStringList{ d + "/" };
 }
 
 void MainWindow::refreshChart()

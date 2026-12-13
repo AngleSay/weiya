@@ -1,11 +1,13 @@
 #include "junkfilescanner.h"
 #include "filesystemutil.h"
 #include "junkrules.h"
+#include "ruleconfig.h"
 
 #include <QDir>
 #include <QDirIterator>
 #include <QFileInfo>
 #include <QFileInfoList>
+#include <QStringList>
 
 namespace dc {
 
@@ -13,6 +15,18 @@ void JunkFileScanner::scan(QList<ResultItem>& out, ProgressCb cb)
 {
     QList<rules::JunkTarget> targets = rules::systemJunkTargets();
     targets += rules::browserCacheTargets();
+    targets += rules::devCacheTargets();
+    targets += rules::loadExternalJunkTargets();
+
+    // 内置兜底与外置配置可能指向同一目录，按路径去重
+    QStringList seenPaths;
+    for (int i = targets.size() - 1; i >= 0; --i) {
+        if (seenPaths.contains(targets[i].path)) {
+            targets.removeAt(i);
+        } else {
+            seenPaths << targets[i].path;
+        }
+    }
 
     const int total = targets.size();
     for (int i = 0; i < total; ++i) {

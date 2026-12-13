@@ -21,4 +21,7 @@ QList<JunkTarget> systemJunkTargets();
 // 浏览器可再生缓存（Chrome / Edge），不动书签、密码、登录态
 QList<JunkTarget> browserCacheTargets();
 
+// 开发工具可再生缓存（npm / pip / gradle / maven / go 等）
+QList<JunkTarget> devCacheTargets();
+
 } // namespace dc::rules
