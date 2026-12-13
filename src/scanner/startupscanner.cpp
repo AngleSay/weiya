@@ -41,7 +41,7 @@ QString resolveLnk(const QString& lnkPath)
         if (SUCCEEDED(sl->QueryInterface(IID_IPersistFile, reinterpret_cast<void**>(&pf)))) {
             if (SUCCEEDED(pf->Load(reinterpret_cast<LPCWSTR>(lnkPath.utf16()), 0))) {
                 WCHAR buf[MAX_PATH];
-                WINWORD w = 0;
+                WORD w = 0;
                 if (SUCCEEDED(sl->GetPath(buf, MAX_PATH, &w, SLGP_SHORTPATH))) {
                     target = QString::fromWCharArray(buf);
                 }
