@@ -42,7 +42,8 @@ void PieChartWidget::paintEvent(QPaintEvent*)
     for (const auto& s : slices_) (s.sizeBytes > 0 ? active : zero).push_back(s);
 
     // ---- 布局：环形饼图居中于卡片上部，图例纵向排列于饼图下方 ----
-    const int pieDiameter = qBound(120, qMin(r.width() - 24, r.height() * 0.52), 210);
+    const int pieDiameter = qBound(120,
+        qMin(r.width() - 24, static_cast<int>(r.height() * 0.52)), 210);
     const QRect pieRect(r.center().x() - pieDiameter / 2, r.top() + 6,
                         pieDiameter, pieDiameter);
 
