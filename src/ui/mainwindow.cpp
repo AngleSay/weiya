@@ -24,6 +24,7 @@
 #include "scanner/regorphanscanner.h"
 #include "scanner/privacytracescanner.h"
 
+#include <QApplication>
 #include <QCheckBox>
 #include <QPushButton>
 #include <QProgressBar>
@@ -135,7 +136,7 @@ void MainWindow::buildUi()
 
     connect(appearancePanel_, &AppearancePanel::themeApplied, this, [this](const ThemeConfig& cfg) {
         config_ = cfg;
-        applyTheme(*qApp, cfg);
+        applyTheme(*static_cast<QApplication*>(qApp), cfg);
     });
 
     root->addWidget(sideWidget);
