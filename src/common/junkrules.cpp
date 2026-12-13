@@ -26,7 +26,7 @@ static QList<JunkTarget> browserProfileTargets(const QString& userDataDir,
     if (!ud.exists()) return out;
 
     const QStringList profiles =
-        ud.entryList(QStringList{"Default", "Profile *"}, QDir::Directories);
+        ud.entryList(QStringList{"Default", "Profile *"}, QDir::Dirs);
 
     const QStringList cacheSubDirs = {
         "Cache", "Code Cache", "GPUCache",

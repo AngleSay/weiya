@@ -26,7 +26,7 @@ void addBrowserProfile(const QString& userDataDir, const QString& browser,
     if (!ud.exists()) return;
 
     const QStringList profiles =
-        ud.entryList(QStringList{"Default", "Profile *"}, QDir::Directories);
+        ud.entryList(QStringList{"Default", "Profile *"}, QDir::Dirs);
 
     struct ProfileFile {
         QString fileName;
