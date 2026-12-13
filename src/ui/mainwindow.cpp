@@ -81,7 +81,7 @@ static const struct SubEntry {
 MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent)
 {
     buildUi();
-    setWindowTitle("weiya · 磁盘清理与进程优化");
+    setWindowTitle("薇雅");
     resize(1240, 760);
 }
 

@@ -1,6 +1,6 @@
-# weiya
+# 薇雅（weiya）
 
-> 面向 Windows 11、C/D 双盘的本地磁盘清理与自启管理工具，C++17 + Qt6 Widgets 编写，界面采用 macOS（Apple HIG）风格：浅灰背景、白色圆角卡片、系统蓝主按钮、圆角方形复选框。
+> 面向 Windows 11、C/D 双盘的本地磁盘清理与自启管理工具，C++17 + Qt6 Widgets 编写，界面采用 macOS（Apple HIG）风格：浅灰背景、白色圆角卡片、系统蓝主按钮、圆角方形复选框。`weiya` 为仓库代号，产品展示名「薇雅」。
 
 [![Language](https://img.shields.io/badge/language-C%2B%2B17-blue.svg)](https://en.cppreference.com/w/cpp)
 [![Qt](https://img.shields.io/badge/Qt-6-green.svg)](https://www.qt.io/)
