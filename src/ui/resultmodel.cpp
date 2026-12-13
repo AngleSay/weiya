@@ -95,6 +95,13 @@ void ResultModel::setItems(const QList<ResultItem>& items)
 {
     beginResetModel();
     items_ = items;
+    // 默认排序：有占用的条目优先于 0B 空目录，同组内按大小降序，避免空文件夹刷屏首屏。
+    std::sort(items_.begin(), items_.end(), [](const ResultItem& a, const ResultItem& b) {
+        const bool aBig = a.sizeBytes > 0;
+        const bool bBig = b.sizeBytes > 0;
+        if (aBig != bBig) return aBig;
+        return a.sizeBytes > b.sizeBytes;
+    });
     endResetModel();
 }
 
