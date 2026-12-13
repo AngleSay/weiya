@@ -46,6 +46,20 @@ QPushButton#primary:disabled {
     color: #FFFFFF;
 }
 
+/* 危险操作按钮：红色实心 */
+QPushButton#danger {
+    background-color: #E5484D;
+    border: none;
+    color: #FFFFFF;
+    font-weight: 600;
+}
+QPushButton#danger:hover  { background-color: #D13A3F; }
+QPushButton#danger:pressed { background-color: #B52F34; }
+QPushButton#danger:disabled {
+    background-color: #F2B6B8;
+    color: #FFFFFF;
+}
+
 /* 次按钮：白底蓝边 */
 QPushButton {
     background-color: #FFFFFF;

@@ -1,10 +1,12 @@
 #include "duplicatefilescanner.h"
 #include "filehash.h"
+#include "filesystemutil.h"
 
-#include <QDirIterator>
+#include <QDir>
 #include <QFileInfo>
 #include <QHash>
 #include <vector>
+#include <stack>
 
 namespace dc {
 
@@ -13,17 +15,37 @@ void DuplicateFileScanner::scan(QList<ResultItem>& out, ProgressCb cb)
     if (!isEnabled(SubCategory::DuplicateFile)) { if (cb) cb(100); return; }
 
     struct FileEntry { QString path; qint64 size; };
+    struct Frame { QString dir; int depth; };
+
+    constexpr int kMaxDepth = 8;
+    long long visited = 0;
 
     // 1) 枚举文件，按大小聚合（大小不同必然不重复）
     QHash<qint64, QVector<FileEntry>> bySize;
     for (const QString& root : roots_) {
-        QDirIterator it(root, QDir::Files, QDirIterator::Subdirectories);
-        while (it.hasNext()) {
-            it.next();
-            QFileInfo fi = it.fileInfo();
-            if (fi.size() >= minBytes_) {
-                bySize[fi.size()].push_back({fi.absoluteFilePath(), fi.size()});
+        std::stack<Frame> st;
+        st.push({root, 0});
+        while (!st.empty()) {
+            Frame f = st.top();
+            st.pop();
+            if (fsutil::isSystemProtectedDir(f.dir)) continue;
+
+            QDir dir(f.dir);
+            const QFileInfoList entries =
+                dir.entryInfoList(QDir::Files | QDir::Dirs | QDir::NoDotAndDotDot);
+            for (const QFileInfo& fi : entries) {
+                if (fi.isDir()) {
+                    if (f.depth < kMaxDepth &&
+                        !fsutil::isSystemProtectedDir(fi.absoluteFilePath())) {
+                        st.push({fi.absoluteFilePath(), f.depth + 1});
+                    }
+                    continue;
+                }
+                if (fi.size() >= minBytes_) {
+                    bySize[fi.size()].push_back({fi.absoluteFilePath(), fi.size()});
+                }
             }
+            if (++visited % 200 == 0 && cb) cb(30);
         }
     }
     if (cb) cb(30);

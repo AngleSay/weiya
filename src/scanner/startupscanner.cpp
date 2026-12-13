@@ -81,6 +81,7 @@ void StartupScanner::scan(QList<ResultItem>& out, ProgressCb cb)
             ResultItem item;
             item.category    = Category::StartupEntry;
             item.subCategory = SubCategory::StartupReg;
+            if (!isEnabled(item.subCategory)) continue;
             item.path        = exe;
             item.sizeBytes   = sz;
             item.drive       = fsutil::driveOf(exe);
@@ -114,6 +115,7 @@ void StartupScanner::scan(QList<ResultItem>& out, ProgressCb cb)
             ResultItem item;
             item.category    = Category::StartupEntry;
             item.subCategory = SubCategory::StartupFolder;
+            if (!isEnabled(item.subCategory)) continue;
             item.path        = target;
             item.sizeBytes   = sz;
             item.drive       = fsutil::driveOf(target);

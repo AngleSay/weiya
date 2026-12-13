@@ -138,6 +138,7 @@ void MainWindow::buildUi()
     connect(comboDrive, QOverload<int>::of(&QComboBox::currentIndexChanged),
             this, [this] { refreshChart(); });
     connect(modelFile_, &ResultModel::dataChanged, this, [this] { refreshSummary(); });
+    connect(this, &MainWindow::progressChanged, progress, &QProgressBar::setValue);
 
     refreshDriveCombo();
 }
@@ -423,11 +424,20 @@ void MainWindow::onScan()
         scanners << new RegOrphanScanner();
         scanners << new PrivacyTraceScanner();
 
+        scanTotal_ = scanners.size();
+        scanDone_.store(0);
+        auto progressCb = [this](int local) {
+            const int done = scanDone_.load();
+            const int overall = scanTotal_ > 0
+                ? (done * 100 + local) / scanTotal_ : 100;
+            emit progressChanged(qBound(0, overall, 99));
+        };
+
         for (BaseScanner* s : scanners) {
             s->setRoots(roots);
             s->setEnabledSubs(enabled);
-            s->scan(out, nullptr);
-            delete s;
+            s->scan(out, progressCb);
+            scanDone_.fetchAdd(1);
         }
 
         // 兜底补全条目所属磁盘

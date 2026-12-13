@@ -30,4 +30,8 @@ bool existsReadable(const QString& path);
 // 解析路径所在盘符 / 卷（Windows: C:、D:；其他平台: "/"）
 QString driveOf(const QString& path);
 
+// 是否为系统 / 程序 / 受保护目录（Windows 系统盘下的 Windows、Program Files、
+// ProgramData、回收站、系统卷信息等）。遍历型扫描器应对其剪枝，避免误判与无谓遍历。
+bool isSystemProtectedDir(const QString& path);
+
 } // namespace dc::fsutil

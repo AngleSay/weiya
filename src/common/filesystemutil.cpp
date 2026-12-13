@@ -94,4 +94,23 @@ QStringList listScannableRoots()
     return roots;
 }
 
+bool isSystemProtectedDir(const QString& path)
+{
+#ifdef _WIN32
+    const QString p = QDir::toNativeSeparators(QFileInfo(path).absoluteFilePath()).toUpper();
+    static const QStringList protectedPrefix = {
+        "C:\\WINDOWS",
+        "C:\\PROGRAM FILES",
+        "C:\\PROGRAM FILES (X86)",
+        "C:\\PROGRAMDATA",
+        "C:\\$RECYCLE.BIN",
+        "C:\\SYSTEM VOLUME INFORMATION",
+    };
+    for (const QString& pre : protectedPrefix) {
+        if (p == pre || p.startsWith(pre + QDir::separator())) return true;
+    }
+#endif
+    return false;
+}
+
 } // namespace dc::fsutil

@@ -3,6 +3,7 @@
 #include <QHash>
 #include <QSet>
 #include <QStringList>
+#include <atomic>
 #include "resultitem.h"
 
 class QCheckBox;
@@ -26,6 +27,10 @@ class MainWindow : public QMainWindow {
     Q_OBJECT
 public:
     explicit MainWindow(QWidget* parent = nullptr);
+
+signals:
+    // 后台扫描进度（0..100），跨线程经 QueuedConnection 投递到进度条
+    void progressChanged(int value);
 
 private slots:
     void onScan();
@@ -80,6 +85,8 @@ private:
     QStackedWidget* stack_ = nullptr;
 
     bool scanning_ = false;
+    std::atomic<int> scanDone_{0};
+    int scanTotal_ = 0;
     QStringList monitorLog_;
 };
 

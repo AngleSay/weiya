@@ -1,11 +1,12 @@
 #include "idlefilescanner.h"
 #include "filesystemutil.h"
 
-#include <QDirIterator>
+#include <QDir>
 #include <QFileInfo>
 #include <QDateTime>
 #include <vector>
 #include <algorithm>
+#include <stack>
 
 namespace dc {
 
@@ -32,28 +33,48 @@ void IdleFileScanner::scan(QList<ResultItem>& out, ProgressCb cb)
 {
     const QDateTime now = QDateTime::currentDateTime();
     std::vector<Entry> all;
+    constexpr int kMaxDepth = 8;
+    long long visited = 0;
 
+    struct Frame { QString dir; int depth; };
     for (const QString& root : roots_) {
-        QDirIterator it(root, QDir::Files, QDirIterator::Subdirectories);
-        while (it.hasNext()) {
-            it.next();
-            QFileInfo fi = it.fileInfo();
-            if (fi.size() < minBytes_) continue;
+        std::stack<Frame> st;
+        st.push({root, 0});
+        while (!st.empty()) {
+            Frame f = st.top();
+            st.pop();
+            if (fsutil::isSystemProtectedDir(f.dir)) continue;
 
-            // 访问时间优先；不可用时退回修改时间
-            QDateTime t = fi.lastRead();
-            if (!t.isValid()) t = fi.lastModified();
-            if (!t.isValid()) continue;
+            QDir dir(f.dir);
+            const QFileInfoList entries =
+                dir.entryInfoList(QDir::Files | QDir::Dirs | QDir::NoDotAndDotDot);
+            for (const QFileInfo& fi : entries) {
+                if (fi.isDir()) {
+                    if (f.depth < kMaxDepth &&
+                        !fsutil::isSystemProtectedDir(fi.absoluteFilePath())) {
+                        st.push({fi.absoluteFilePath(), f.depth + 1});
+                    }
+                    continue;
+                }
+                if (fi.size() < minBytes_) continue;
 
-            qint64 age = now.date().daysTo(t.date());
-            if (age < 0) age = 0;
+                // 访问时间优先；不可用时退回修改时间
+                QDateTime t = fi.lastRead();
+                if (!t.isValid()) t = fi.lastModified();
+                if (!t.isValid()) continue;
 
-            Entry e;
-            e.path = fi.absoluteFilePath();
-            e.size = fi.size();
-            e.time = t;
-            e.ageDays = age;
-            all.push_back(e);
+                // 距今天数（now - t），过去时间为正
+                qint64 age = t.date().daysTo(now.date());
+                if (age < 0) age = 0;
+
+                Entry e;
+                e.path = fi.absoluteFilePath();
+                e.size = fi.size();
+                e.time = t;
+                e.ageDays = age;
+                all.push_back(e);
+            }
+            if (++visited % 200 == 0 && cb) cb(60);
         }
         if (cb) cb(60);
     }

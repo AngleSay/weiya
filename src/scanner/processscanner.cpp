@@ -51,6 +51,7 @@ void ProcessScanner::scan(QList<ResultItem>& out, ProgressCb cb)
         item.subCategory = (adv == Advice::Keep) ? SubCategory::ProcSystem
                           : (adv == Advice::Disable) ? SubCategory::ProcAgent
                           : SubCategory::ProcUser;
+        if (!isEnabled(item.subCategory)) continue;
         item.pid         = pe.th32ProcessID;
         item.path        = imagePath;
         item.sizeBytes   = mem;

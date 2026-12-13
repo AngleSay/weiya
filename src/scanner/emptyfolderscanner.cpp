@@ -1,8 +1,9 @@
 #include "emptyfolderscanner.h"
 #include "filesystemutil.h"
 
-#include <QDirIterator>
 #include <QDir>
+#include <QFileInfo>
+#include <stack>
 
 namespace dc {
 
@@ -10,30 +11,39 @@ void EmptyFolderScanner::scan(QList<ResultItem>& out, ProgressCb cb)
 {
     if (!isEnabled(SubCategory::EmptyFolder)) { if (cb) cb(100); return; }
 
-    // 先收集所有目录路径
-    QStringList dirs;
-    for (const QString& root : roots_) {
-        QDirIterator it(root, QDir::AllDirs | QDir::NoDotAndDotDot,
-                        QDirIterator::Subdirectories);
-        while (it.hasNext()) {
-            it.next();
-            dirs << it.filePath();
-        }
-    }
+    constexpr int kMaxDepth = 6;
+    struct Frame { QString dir; int depth; };
+    long long visited = 0;
 
-    const int total = dirs.size();
-    for (int i = 0; i < total; ++i) {
-        const QString& path = dirs[i];
-        if (fsutil::isEmptyDirectory(path)) {
-            ResultItem item;
-            item.category   = Category::EmptyFolder;
-            item.subCategory = SubCategory::EmptyFolder;
-            item.path       = path;
-            item.isDirectory = true;
-            item.description = "空文件夹";
-            out.push_back(item);
+    for (const QString& root : roots_) {
+        std::stack<Frame> st;
+        st.push({root, 0});
+        while (!st.empty()) {
+            Frame f = st.top();
+            st.pop();
+            if (fsutil::isSystemProtectedDir(f.dir)) continue;
+
+            QDir dir(f.dir);
+            const QFileInfoList entries =
+                dir.entryInfoList(QDir::AllEntries | QDir::NoDotAndDotDot);
+
+            if (entries.isEmpty()) {
+                ResultItem item;
+                item.category    = Category::EmptyFolder;
+                item.subCategory = SubCategory::EmptyFolder;
+                item.path        = f.dir;
+                item.isDirectory = true;
+                item.description = "空文件夹";
+                out.push_back(item);
+            } else if (f.depth < kMaxDepth) {
+                for (const QFileInfo& fi : entries) {
+                    if (fi.isDir() && !fsutil::isSystemProtectedDir(fi.absoluteFilePath())) {
+                        st.push({fi.absoluteFilePath(), f.depth + 1});
+                    }
+                }
+            }
+            if (++visited % 200 == 0 && cb) cb(100);
         }
-        if (cb) cb(total ? int(i * 100.0 / total) : 100);
     }
     if (cb) cb(100);
 }
