@@ -32,6 +32,7 @@
 #include <QTableView>
 #include <QComboBox>
 #include <QFrame>
+#include <QMenuBar>
 #include <QTimer>
 #include <QVBoxLayout>
 #include <QHBoxLayout>
