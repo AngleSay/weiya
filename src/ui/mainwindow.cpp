@@ -90,7 +90,7 @@ static const struct SubEntry {
 MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent)
 {
     buildUi();
-    setWindowTitle("薇雅");
+    setWindowTitle("薇娅");
     resize(1240, 760);
 }
 
@@ -108,7 +108,7 @@ void MainWindow::buildUi()
     sideLayout->setContentsMargins(0, 0, 0, 0);
     sideLayout->setSpacing(0);
 
-    auto* brand = new QLabel("薇雅", sideWidget);
+    auto* brand = new QLabel("薇娅", sideWidget);
     brand->setObjectName("sideBrand");
     sideLayout->addWidget(brand);
 
