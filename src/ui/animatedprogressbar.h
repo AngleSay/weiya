@@ -12,7 +12,8 @@ class AnimatedProgressBar : public QProgressBar {
 public:
     explicit AnimatedProgressBar(QWidget* parent = nullptr);
 
-    void setValue(int value) override;
+    // 隐藏基类 setValue（基类方法非虚），改为经动画平滑过渡。
+    void setValue(int value);
 
 private:
     QPropertyAnimation* anim_ = nullptr;
