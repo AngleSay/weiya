@@ -2,6 +2,7 @@
 #include <QWidget>
 #include <QAbstractTableModel>
 #include <QList>
+#include <QFutureWatcher>
 #include "indexer/fileindex.h"
 #include "indexer/indexquery.h"
 
@@ -10,7 +11,6 @@ class QComboBox;
 class QPushButton;
 class QTableView;
 class QLabel;
-class QFutureWatcher;
 
 namespace dc {
 
