@@ -437,7 +437,7 @@ void MainWindow::onScan()
             s->setRoots(roots);
             s->setEnabledSubs(enabled);
             s->scan(out, progressCb);
-            scanDone_.fetchAdd(1);
+            scanDone_.fetch_add(1);
         }
 
         // 兜底补全条目所属磁盘
