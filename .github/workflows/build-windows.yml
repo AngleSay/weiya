@@ -12,7 +12,7 @@ on:
 
 env:
   APP_NAME: weiya
-  QT_VERSION: "6.7.3"
+  QT_VERSION: "6.8.3"
 
 jobs:
   build-windows:
