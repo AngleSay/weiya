@@ -146,6 +146,9 @@ void MainWindow::buildUi()
     root->addWidget(stack_, 1);
     setCentralWidget(central);
 
+    // 本程序不使用菜单栏：隐藏 QMainWindow 内置空菜单栏，避免多出一条原生灰横条。
+    menuBar()->hide();
+
     // ---- 实时防护定时器 ----
     guardTimer = new QTimer(this);
     guardTimer->setInterval(4000);
@@ -251,7 +254,7 @@ QWidget* MainWindow::buildCleanPage()
     tableFile_->setColumnWidth(6, 220);
 
     pie_ = new PieChartWidget(this);
-    pie_->setFixedWidth(320);
+    pie_->setMinimumWidth(280);
 
     auto* tableCard = new QFrame;
     tableCard->setObjectName("card");
@@ -270,6 +273,7 @@ QWidget* MainWindow::buildCleanPage()
     splitter->addWidget(pieCard);
     splitter->setStretchFactor(0, 1);
     splitter->setStretchFactor(1, 0);
+    splitter->setSizes({820, 300});
     layout->addWidget(splitter, 1);
 
     // 进度条（独立一行，平滑过渡）

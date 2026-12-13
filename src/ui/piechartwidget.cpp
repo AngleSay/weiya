@@ -41,11 +41,9 @@ void PieChartWidget::paintEvent(QPaintEvent*)
     QList<PieSlice> active, zero;
     for (const auto& s : slices_) (s.sizeBytes > 0 ? active : zero).push_back(s);
 
-    // ---- 布局：左侧环形饼图，右侧图例 ----
-    const int legendWidth = 210;
-    int pieDiameter = qMin(r.width() - legendWidth - 20, r.height() - 16);
-    pieDiameter = qMax(pieDiameter, 120);
-    const QRect pieRect(r.left() + 8, r.top() + (r.height() - pieDiameter) / 2,
+    // ---- 布局：环形饼图居中于卡片上部，图例纵向排列于饼图下方 ----
+    const int pieDiameter = qBound(120, qMin(r.width() - 24, r.height() * 0.52), 210);
+    const QRect pieRect(r.center().x() - pieDiameter / 2, r.top() + 6,
                         pieDiameter, pieDiameter);
 
     // ---- 扇区（仅画有占用项） ----
@@ -83,10 +81,11 @@ void PieChartWidget::paintEvent(QPaintEvent*)
                             innerRadius * 2, 16), Qt::AlignCenter,
                      "可清理总量");
 
-    // ---- 图例 ----
-    const int legendX = pieRect.right() + 18;
+    // ---- 图例：饼图下方纵向排列，左对齐 ----
+    const int legendX = r.left() + 16;
+    const int legendW = r.width() - 32;
     const int rowH = 22;
-    int legendY = r.top() + 8;
+    int legendY = pieRect.bottom() + 14;
 
     auto drawRow = [&](const PieSlice& s, bool isZero) {
         painter.setBrush(isZero ? QColor("#BDBDBD") : s.color);
@@ -108,7 +107,7 @@ void PieChartWidget::paintEvent(QPaintEvent*)
         QFont f = painter.font();
         f.setPointSize(10);
         painter.setFont(f);
-        painter.drawText(QRect(legendX + 20, legendY, legendWidth - 24, rowH),
+        painter.drawText(QRect(legendX + 20, legendY, legendW - 24, rowH),
                          Qt::AlignVCenter | Qt::AlignLeft, text);
         legendY += rowH;
     };
@@ -121,7 +120,7 @@ void PieChartWidget::paintEvent(QPaintEvent*)
         f.setPointSize(9);
         f.setBold(true);
         painter.setFont(f);
-        painter.drawText(QRect(legendX, legendY, legendWidth - 24, rowH),
+        painter.drawText(QRect(legendX, legendY, legendW - 24, rowH),
                          Qt::AlignVCenter, "无占用（0 B）");
         legendY += rowH;
         for (const PieSlice& s : zero) drawRow(s, true);

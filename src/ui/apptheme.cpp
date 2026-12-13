@@ -53,6 +53,16 @@ QFrame#card {
     border: 1px solid #E6EFF6;
 }
 
+/* 内置菜单栏不使用：透明无边框，避免出现原生灰横条与主背景割裂 */
+QMenuBar {
+    background: transparent;
+    border: none;
+}
+QMenuBar::item {
+    background: transparent;
+    color: #1C2E3F;
+}
+
 QLabel#cardTitle {
     font-size: 15px;
     font-weight: 600;
