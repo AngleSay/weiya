@@ -31,7 +31,7 @@ void ProcessScanner::scan(QList<ResultItem>& out, ProgressCb cb)
         QString imagePath;
         qint64 mem = 0;
 
-        HANDLE h = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, pe.th32ProcessID);
+        HANDLE h = OpenProcess(PROCESS_QUERY_INFORMATION, FALSE, pe.th32ProcessID);
         if (h) {
             WCHAR buf[MAX_PATH];
             DWORD len = MAX_PATH;
@@ -41,6 +41,8 @@ void ProcessScanner::scan(QList<ResultItem>& out, ProgressCb cb)
             PROCESS_MEMORY_COUNTERS pmc;
             if (GetProcessMemoryInfo(h, &pmc, sizeof(pmc))) {
                 mem = static_cast<qint64>(pmc.WorkingSetSize);
+                if (mem <= 0) mem = static_cast<qint64>(pmc.PeakWorkingSetSize);
+                if (mem <= 0) mem = static_cast<qint64>(pmc.PrivateUsage);
             }
             CloseHandle(h);
         }

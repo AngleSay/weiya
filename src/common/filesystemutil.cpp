@@ -113,4 +113,33 @@ bool isSystemProtectedDir(const QString& path)
     return false;
 }
 
+bool isKnownShellDir(const QString& path)
+{
+#ifdef _WIN32
+    const QString p = QDir::toNativeSeparators(QFileInfo(path).absoluteFilePath());
+    const QStringList parts = p.split(QDir::separator(), Qt::SkipEmptyParts);
+    if (parts.size() < 2) return false;
+
+    bool underUsers = false;
+    for (const QString& seg : parts) {
+        if (seg.compare("Users", Qt::CaseInsensitive) == 0) { underUsers = true; break; }
+    }
+    const bool underPublic =
+        p.contains("\\Public\\", Qt::CaseInsensitive) ||
+        p.endsWith("\\Public", Qt::CaseInsensitive);
+    if (!underUsers && !underPublic) return false;
+
+    static const QStringList shellNames = {
+        "desktop", "documents", "downloads", "pictures", "music", "videos",
+        "favorites", "links", "saved games", "contacts", "searches",
+        "3d objects", "onedrive"
+    };
+    const QString leaf = parts.last().toLower();
+    return shellNames.contains(leaf);
+#else
+    Q_UNUSED(path);
+    return false;
+#endif
+}
+
 } // namespace dc::fsutil

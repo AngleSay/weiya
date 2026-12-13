@@ -6,6 +6,7 @@
 #include <QDir>
 #include <QFileInfo>
 #include <QFileInfoList>
+#include <QRegularExpression>
 #include <qglobal.h>
 
 #ifdef _WIN32
@@ -19,13 +20,31 @@ namespace dc {
 #ifdef _WIN32
 namespace {
 
-// 从启动命令行中提取可执行文件路径（处理引号包裹）
+// 展开命令行中的 %VAR% 环境变量（如 %windir%）
+QString expandEnv(const QString& src)
+{
+    if (!src.contains(QLatin1Char('%'))) return src;
+    WCHAR out[32768];
+    DWORD n = ExpandEnvironmentStringsW(reinterpret_cast<LPCWSTR>(src.utf16()),
+                                        out, _countof(out));
+    return n > 0 ? QString::fromWCharArray(out) : src;
+}
+
+// 从启动命令行中提取可执行文件路径：先去引号，无引号时按可执行扩展名
+// 定位结束位置，避免把含空格的路径（如 C:\Program Files\...）截断成 C:\Program。
 QString extractExe(const QString& cmd)
 {
-    const QString c = cmd.trimmed();
+    QString c = expandEnv(cmd.trimmed());
     if (c.startsWith(QLatin1Char('"'))) {
         const int end = c.indexOf(QLatin1Char('"'), 1);
         return end > 1 ? c.mid(1, end - 1) : c.mid(1);
+    }
+    static const QRegularExpression re(
+        "\\.(exe|com|bat|cmd|lnk|msi|scr)\\b",
+        QRegularExpression::CaseInsensitiveOption);
+    const QRegularExpressionMatch m = re.match(c);
+    if (m.hasMatch()) {
+        return c.left(m.capturedEnd());
     }
     return c.section(QLatin1Char(' '), 0, 0);
 }

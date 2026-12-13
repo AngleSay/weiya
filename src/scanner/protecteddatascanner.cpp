@@ -41,7 +41,7 @@ void addBrowserProfile(const QString& userDataDir, const QString& browser,
 
     for (const QString& profile : profiles) {
         for (const ProfileFile& f : files) {
-            const QString p = ud.absoluteFilePath(profile + "\\" + f.fileName);
+            const QString p = QDir::cleanPath(ud.absoluteFilePath(profile + "/" + f.fileName));
             QFileInfo fi(p);
             if (!fi.exists()) continue;
 
@@ -69,7 +69,7 @@ void addChatAccounts(const QString& root, const QString& appName,
     const QFileInfoList accounts =
         d.entryInfoList(QDir::Dirs | QDir::NoDotAndDotDot);
     for (const QFileInfo& acc : accounts) {
-        QString msgDir = acc.absoluteFilePath() + "\\Msg";
+        QString msgDir = QDir::cleanPath(acc.absoluteFilePath() + "/Msg");
         if (!QDir(msgDir).exists()) msgDir = acc.absoluteFilePath();
 
         ResultItem item;

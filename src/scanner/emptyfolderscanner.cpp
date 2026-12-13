@@ -22,6 +22,7 @@ void EmptyFolderScanner::scan(QList<ResultItem>& out, ProgressCb cb)
             Frame f = st.top();
             st.pop();
             if (fsutil::isSystemProtectedDir(f.dir)) continue;
+            if (fsutil::isKnownShellDir(f.dir)) continue;
 
             QDir dir(f.dir);
             const QFileInfoList entries =
@@ -37,7 +38,8 @@ void EmptyFolderScanner::scan(QList<ResultItem>& out, ProgressCb cb)
                 out.push_back(item);
             } else if (f.depth < kMaxDepth) {
                 for (const QFileInfo& fi : entries) {
-                    if (fi.isDir() && !fsutil::isSystemProtectedDir(fi.absoluteFilePath())) {
+                    if (fi.isDir() && !fsutil::isSystemProtectedDir(fi.absoluteFilePath())
+                        && !fsutil::isKnownShellDir(fi.absoluteFilePath())) {
                         st.push({fi.absoluteFilePath(), f.depth + 1});
                     }
                 }

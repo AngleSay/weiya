@@ -34,4 +34,9 @@ QString driveOf(const QString& path);
 // ProgramData、回收站、系统卷信息等）。遍历型扫描器应对其剪枝，避免误判与无谓遍历。
 bool isSystemProtectedDir(const QString& path);
 
+// 是否为 Windows 已知用户壳目录（Desktop/Documents/Downloads/Pictures/Music/
+// Videos/Favorites/Links/Saved Games/Contacts/Searches/3D Objects/OneDrive，
+// 以及 Public 下的同名目录）。这类目录即使为空也属于系统占位，不应作为垃圾删除。
+bool isKnownShellDir(const QString& path);
+
 } // namespace dc::fsutil
