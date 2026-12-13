@@ -38,8 +38,8 @@ void ProcessScanner::scan(QList<ResultItem>& out, ProgressCb cb)
             if (QueryFullProcessImageNameW(h, 0, buf, &len)) {
                 imagePath = QString::fromWCharArray(buf);
             }
-            PROCESS_MEMORY_COUNTERS pmc;
-            if (GetProcessMemoryInfo(h, &pmc, sizeof(pmc))) {
+            PROCESS_MEMORY_COUNTERS_EX pmc;
+            if (GetProcessMemoryInfo(h, reinterpret_cast<PPROCESS_MEMORY_COUNTERS>(&pmc), sizeof(pmc))) {
                 mem = static_cast<qint64>(pmc.WorkingSetSize);
                 if (mem <= 0) mem = static_cast<qint64>(pmc.PeakWorkingSetSize);
                 if (mem <= 0) mem = static_cast<qint64>(pmc.PrivateUsage);
