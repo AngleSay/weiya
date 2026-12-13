@@ -1,0 +1,45 @@
+#pragma once
+#include <QWidget>
+#include "theme.h"
+
+class QComboBox;
+class QPushButton;
+class QLabel;
+class QLineEdit;
+
+namespace dc {
+
+// 外观设置页：主题色预设、背景纯色 / 图片切换，改动持久化并实时生效。
+class AppearancePanel : public QWidget {
+    Q_OBJECT
+public:
+    explicit AppearancePanel(QWidget* parent = nullptr);
+
+signals:
+    void themeApplied(const ThemeConfig& cfg);
+
+private slots:
+    void onPresetChanged(int index);
+    void onBgModeChanged(int index);
+    void onPickColor();
+    void onPickImage();
+    void onApply();
+    void onReset();
+
+private:
+    void buildUi();
+    void syncControls();
+
+    ThemeConfig cfg_;
+
+    QComboBox*  comboPreset_ = nullptr;
+    QComboBox*  comboBgMode_ = nullptr;
+    QPushButton* btnColor_   = nullptr;
+    QPushButton* btnImage_   = nullptr;
+    QLineEdit*  editImage_   = nullptr;
+    QLabel*     preview_     = nullptr;
+    QPushButton* btnApply_   = nullptr;
+    QPushButton* btnReset_   = nullptr;
+};
+
+} // namespace dc

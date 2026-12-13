@@ -4,7 +4,12 @@ class QApplication;
 
 namespace dc {
 
-// 应用腾讯电脑管家风格：浅色左侧导航、明亮蓝白内容区、腾讯蓝实心主按钮与圆角卡片。
-void applyTencentStyle(QApplication& app);
+struct ThemeConfig;
+
+// 根据外观配置生成完整样式表（主题色 + 背景）。
+QString buildStyleSheet(const ThemeConfig& cfg);
+
+// 把外观配置应用到整个应用。
+void applyTheme(QApplication& app, const ThemeConfig& cfg);
 
 } // namespace dc

@@ -138,6 +138,52 @@ void SearchPanel::buildUi()
     toolRow->addWidget(btnCopyPath_);
     layout->addWidget(toolCard);
 
+    // 第二行：大小区间 / 时间区间 / 扩展名过滤
+    auto* filterCard = new QFrame;
+    filterCard->setObjectName("card");
+    auto* filterRow = new QHBoxLayout(filterCard);
+    filterRow->setContentsMargins(16, 10, 16, 10);
+    filterRow->setSpacing(10);
+
+    auto* sizeLabel = new QLabel("大小", this);
+    sizeLabel->setObjectName("secondary");
+    editMinSize_ = new QLineEdit(this);
+    editMinSize_->setPlaceholderText("最小 MB");
+    editMinSize_->setMaximumWidth(90);
+    auto* tilde = new QLabel("~", this);
+    tilde->setObjectName("secondary");
+    editMaxSize_ = new QLineEdit(this);
+    editMaxSize_->setPlaceholderText("最大 MB");
+    editMaxSize_->setMaximumWidth(90);
+
+    auto* ageLabel = new QLabel("修改时间", this);
+    ageLabel->setObjectName("secondary");
+    comboAge_ = new QComboBox(this);
+    comboAge_->addItem("不限时间");
+    comboAge_->addItem("近 7 天");
+    comboAge_->addItem("近 30 天");
+    comboAge_->addItem("近 90 天");
+    comboAge_->addItem("近半年");
+    comboAge_->addItem("近一年");
+
+    auto* extLabel = new QLabel("扩展名", this);
+    extLabel->setObjectName("secondary");
+    editExt_ = new QLineEdit(this);
+    editExt_->setPlaceholderText("逗号分隔，如 pdf,docx");
+    editExt_->setMinimumWidth(180);
+
+    filterRow->addWidget(sizeLabel);
+    filterRow->addWidget(editMinSize_);
+    filterRow->addWidget(tilde);
+    filterRow->addWidget(editMaxSize_);
+    filterRow->addSpacing(8);
+    filterRow->addWidget(ageLabel);
+    filterRow->addWidget(comboAge_);
+    filterRow->addSpacing(8);
+    filterRow->addWidget(extLabel);
+    filterRow->addWidget(editExt_, 1);
+    layout->addWidget(filterCard);
+
     // 结果表
     model_ = new SearchResultModel(this);
     table_ = new QTableView(this);
@@ -168,6 +214,10 @@ void SearchPanel::buildUi()
     connect(comboDrive_,  QOverload<int>::of(&QComboBox::currentIndexChanged), this, &SearchPanel::runSearch);
     connect(comboKind_,   QOverload<int>::of(&QComboBox::currentIndexChanged), this, &SearchPanel::runSearch);
     connect(comboSort_,   QOverload<int>::of(&QComboBox::currentIndexChanged), this, &SearchPanel::runSearch);
+    connect(editMinSize_, &QLineEdit::textChanged, this, &SearchPanel::runSearch);
+    connect(editMaxSize_, &QLineEdit::textChanged, this, &SearchPanel::runSearch);
+    connect(comboAge_,    QOverload<int>::of(&QComboBox::currentIndexChanged), this, &SearchPanel::runSearch);
+    connect(editExt_,     &QLineEdit::textChanged, this, &SearchPanel::runSearch);
     connect(btnRebuild_,  &QPushButton::clicked, this, &SearchPanel::rebuildIndex);
     connect(btnOpenDir_,  &QPushButton::clicked, this, &SearchPanel::openContainingFolder);
     connect(btnCopyPath_, &QPushButton::clicked, this, &SearchPanel::copySelectedPath);
@@ -197,6 +247,32 @@ indexer::IndexQuery SearchPanel::currentQuery() const
     q.sortBy  = static_cast<indexer::SortBy>(comboSort_->currentData().toInt());
     q.sortAsc = true;
     q.keyword = editKeyword_->text();
+
+    // 大小区间（MB 折算字节）；留空表示不限。
+    bool okMin = false, okMax = false;
+    const double minMb = editMinSize_->text().toDouble(&okMin);
+    if (okMin && minMb > 0) q.minSize = static_cast<qint64>(minMb * 1024 * 1024);
+    const double maxMb = editMaxSize_->text().toDouble(&okMax);
+    if (okMax && maxMb > 0) q.maxSize = static_cast<qint64>(maxMb * 1024 * 1024);
+
+    // 修改时间区间：近 N 天（0 表示不限）。
+    static const int kAgeDays[] = {0, 7, 30, 90, 180, 365};
+    const int ageIdx = comboAge_->currentIndex();
+    if (ageIdx > 0 && ageIdx < int(sizeof(kAgeDays) / sizeof(kAgeDays[0]))) {
+        q.fromMs = QDateTime::currentMSecsSinceEpoch()
+                 - static_cast<qint64>(kAgeDays[ageIdx]) * 86400000LL;
+    }
+
+    // 扩展名白名单：逗号分隔，去点、转小写。
+    const QString extRaw = editExt_->text().trimmed();
+    if (!extRaw.isEmpty()) {
+        const QStringList parts = extRaw.split(',', Qt::SkipEmptyParts);
+        for (const QString& p : parts) {
+            QString e = p.trimmed().toLower();
+            e.remove('.');
+            if (!e.isEmpty()) q.exts << e;
+        }
+    }
     return q;
 }
 

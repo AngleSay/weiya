@@ -1,6 +1,9 @@
 #include "processscanner.h"
 #include "processadvice.h"
 
+#include <QMap>
+#include <QStringList>
+
 #ifdef _WIN32
 #include <windows.h>
 #include <tlhelp32.h>
@@ -26,6 +29,8 @@ void ProcessScanner::scan(QList<ResultItem>& out, ProgressCb cb)
         return;
     }
 
+    // 先收集原始进程快照
+    QList<ResultItem> raw;
     do {
         const QString name = QString::fromWCharArray(pe.szExeFile);
         QString imagePath;
@@ -62,10 +67,38 @@ void ProcessScanner::scan(QList<ResultItem>& out, ProgressCb cb)
         item.advice      = adv;
         // 说明列只保留进程名；建议级别由“建议”列展示，避免重复。
         item.description = mem <= 0 ? QString("%1（内存信息受限）").arg(name) : name;
-        out.push_back(item);
+        item.allPids     = QStringList{ QString::number(pe.th32ProcessID) };
+        raw.push_back(item);
     } while (Process32NextW(snap, &pe));
 
     CloseHandle(snap);
+
+    // 按镜像名（小写）聚合同名多实例：汇总内存、记录实例数与全部 PID。
+    QMap<QString, ResultItem> agg;
+    QMap<QString, int> counts;
+    for (const ResultItem& it : raw) {
+        const QString key = it.description.section('（', 0, 0).toLower();
+        if (!agg.contains(key)) {
+            agg[key] = it;
+            counts[key] = 1;
+        } else {
+            ResultItem& a = agg[key];
+            a.sizeBytes += it.sizeBytes;
+            a.allPids   << QString::number(it.pid);
+            ++counts[key];
+            // 建议级别取组内最严格：任一实例受保护则整组受保护。
+            if (it.advice == Advice::Keep) a.advice = Advice::Keep;
+        }
+    }
+
+    for (auto it = agg.begin(); it != agg.end(); ++it) {
+        ResultItem& a = it.value();
+        const int n = counts[it.key()];
+        const QString baseName = a.description.section('（', 0, 0);
+        a.description = n > 1 ? QString("%1（%2 个实例）").arg(baseName).arg(n) : baseName;
+        a.source = QString("%1 个实例").arg(n);
+        out.push_back(a);
+    }
 #else
     Q_UNUSED(out);
 #endif

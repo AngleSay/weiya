@@ -2,6 +2,9 @@
 #include "resultmodel.h"
 #include "profilepanel.h"
 #include "searchpanel.h"
+#include "apppanel.h"
+#include "appearancepanel.h"
+#include "apptheme.h"
 #include "piechartwidget.h"
 #include "filesystemutil.h"
 #include "systeminfo.h"
@@ -110,23 +113,30 @@ void MainWindow::buildUi()
     nav_->setFrameShape(QFrame::NoFrame);
     nav_->setSpacing(4);
     const QStringList navItems = {
-        "电脑清理", "进程与启动", "扫描设置", "文件检索", "个人资料"
+        "电脑清理", "进程与启动", "软件管理", "文件检索", "个人资料", "扫描设置", "外观"
     };
     for (const QString& t : navItems) nav_->addItem(t);
     nav_->setCurrentRow(0);
     sideLayout->addWidget(nav_, 1);
 
-    // ---- 右侧内容堆叠 ----
+    // ---- 右侧内容堆叠（顺序与左侧导航一一对应）----
     stack_ = new QStackedWidget(this);
-    stack_->addWidget(buildCleanPage());
-    stack_->addWidget(buildProcessPage());
-    stack_->addWidget(buildSettingsPage());
-
+    stack_->addWidget(buildCleanPage());       // 0 电脑清理
+    stack_->addWidget(buildProcessPage());     // 1 进程与启动
+    appPanel_ = new AppPanel(this);
+    stack_->addWidget(appPanel_);              // 2 软件管理
     searchPanel_ = new SearchPanel(this);
-    stack_->addWidget(searchPanel_);
-
+    stack_->addWidget(searchPanel_);           // 3 文件检索
     profilePanel_ = new ProfilePanel(this);
-    stack_->addWidget(profilePanel_);
+    stack_->addWidget(profilePanel_);          // 4 个人资料
+    stack_->addWidget(buildSettingsPage());    // 5 扫描设置
+    appearancePanel_ = new AppearancePanel(this);
+    stack_->addWidget(appearancePanel_);       // 6 外观
+
+    connect(appearancePanel_, &AppearancePanel::themeApplied, this, [this](const ThemeConfig& cfg) {
+        config_ = cfg;
+        applyTheme(*qApp, cfg);
+    });
 
     root->addWidget(sideWidget);
     root->addWidget(stack_, 1);
@@ -153,7 +163,9 @@ void MainWindow::buildUi()
     connect(comboDrive, QOverload<int>::of(&QComboBox::currentIndexChanged),
             this, [this] { refreshChart(); });
     connect(modelFile_, &ResultModel::dataChanged, this, [this] { refreshSummary(); });
-    connect(this, &MainWindow::progressChanged, progress, &QProgressBar::setValue);
+    connect(this, &MainWindow::progressChanged, this, [this](int value) {
+        if (progress) progress->setValue(value);
+    });
 
     refreshDriveCombo();
 }
@@ -185,7 +197,7 @@ QWidget* MainWindow::buildCleanPage()
     titleBox->addWidget(sysInfoLabel);
     layout->addLayout(titleBox);
 
-    // 操作条
+    // 操作条：左侧分布图维度 / 磁盘筛选，右侧操作按钮
     auto* toolCard = new QFrame;
     toolCard->setObjectName("card");
     auto* toolRow = new QHBoxLayout(toolCard);
@@ -203,8 +215,6 @@ QWidget* MainWindow::buildCleanPage()
     btnScan->setObjectName("primary");
     btnClean     = new QPushButton("清理所选", this);
     btnSelectAll = new QPushButton("全选/取消", this);
-    progress     = new QProgressBar(this);
-    progress->setRange(0, 100);
     btnClean->setEnabled(false);
 
     auto* dimLabel = new QLabel("分布图", this);
@@ -213,11 +223,10 @@ QWidget* MainWindow::buildCleanPage()
     toolRow->addWidget(dimLabel);
     toolRow->addWidget(comboDim);
     toolRow->addWidget(comboDrive);
-    toolRow->addSpacing(12);
+    toolRow->addStretch(1);
+    toolRow->addWidget(btnSelectAll);
     toolRow->addWidget(btnScan);
     toolRow->addWidget(btnClean);
-    toolRow->addWidget(btnSelectAll);
-    toolRow->addWidget(progress, 1);
     layout->addWidget(toolCard);
 
     // 结果表 + 饼图
@@ -227,8 +236,9 @@ QWidget* MainWindow::buildCleanPage()
     tableFile_->setModel(modelFile_);
     tableFile_->setSelectionBehavior(QAbstractItemView::SelectRows);
     tableFile_->horizontalHeader()->setStretchLastSection(true);
+    // 文件类条目无 PID，隐藏 PID 列，避免无意义占位。
+    tableFile_->setColumnHidden(ResultModel::Pid, true);
     tableFile_->setColumnWidth(0, 50);
-    tableFile_->setColumnWidth(1, 70);
     tableFile_->setColumnWidth(2, 100);
     tableFile_->setColumnWidth(3, 90);
     tableFile_->setColumnWidth(4, 100);
@@ -256,6 +266,12 @@ QWidget* MainWindow::buildCleanPage()
     splitter->setStretchFactor(0, 1);
     splitter->setStretchFactor(1, 0);
     layout->addWidget(splitter, 1);
+
+    // 进度条（独立一行，平滑过渡）
+    progress = new AnimatedProgressBar(this);
+    progress->setRange(0, 100);
+    progress->setTextVisible(true);
+    layout->addWidget(progress);
 
     // 底部状态 + 汇总
     auto* bottom = new QHBoxLayout();
@@ -311,6 +327,7 @@ QWidget* MainWindow::buildProcessPage()
     tableProc_->setColumnWidth(0, 50);
     tableProc_->setColumnWidth(1, 70);
     tableProc_->setColumnWidth(2, 110);
+    tableProc_->setColumnWidth(3, 90);
     tableProc_->setColumnWidth(4, 100);
     tableProc_->setColumnWidth(5, 90);
     tableProc_->setColumnWidth(7, 300);
@@ -374,6 +391,9 @@ void MainWindow::onNavChanged(int row)
     if (stack_) stack_->setCurrentIndex(row);
     if (searchPanel_ && stack_->currentWidget() == searchPanel_) {
         searchPanel_->rebuildIfEmpty();
+    }
+    if (appPanel_ && stack_->currentWidget() == appPanel_) {
+        appPanel_->refreshIfEmpty();
     }
 }
 
@@ -526,15 +546,21 @@ void MainWindow::onKillProcess()
     for (const auto& it : procs) {
         if (it.advice == Advice::Keep) {
             ++fail;
-            appendLog(QString("已保护，未结束：%1（PID %2）").arg(it.description).arg(it.pid));
+            appendLog(QString("已保护，未结束：%1").arg(it.description));
             continue;
         }
-        if (cleaner.killProcess(it.pid)) {
-            ++ok;
-            appendLog(QString("已结束进程：%1（PID %2）").arg(it.description).arg(it.pid));
-        } else {
-            ++fail;
-            appendLog(QString("结束失败：%1（PID %2）").arg(it.description).arg(it.pid));
+        // 同名聚合条目：遍历该组全部 PID；未聚合时回退单 PID。
+        const QStringList pids = it.allPids.isEmpty()
+            ? QStringList{ QString::number(it.pid) } : it.allPids;
+        for (const QString& p : pids) {
+            const quint64 pid = p.toULongLong();
+            if (cleaner.killProcess(pid)) {
+                ++ok;
+                appendLog(QString("已结束进程：%1（PID %2）").arg(it.description).arg(pid));
+            } else {
+                ++fail;
+                appendLog(QString("结束失败：%1（PID %2）").arg(it.description).arg(pid));
+            }
         }
     }
 

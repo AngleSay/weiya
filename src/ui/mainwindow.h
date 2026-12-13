@@ -5,10 +5,11 @@
 #include <QStringList>
 #include <atomic>
 #include "resultitem.h"
+#include "animatedprogressbar.h"
+#include "theme.h"
 
 class QCheckBox;
 class QPushButton;
-class QProgressBar;
 class QLabel;
 class QTableView;
 class QComboBox;
@@ -23,6 +24,8 @@ class ResultModel;
 class PieChartWidget;
 class ProfilePanel;
 class SearchPanel;
+class AppPanel;
+class AppearancePanel;
 
 class MainWindow : public QMainWindow {
     Q_OBJECT
@@ -67,7 +70,7 @@ private:
     QPushButton* btnDisable   = nullptr;
     QCheckBox*   chkGuard     = nullptr;
     QTimer*      guardTimer    = nullptr;
-    QProgressBar* progress    = nullptr;
+    AnimatedProgressBar* progress    = nullptr;
     QLabel* statusLabel       = nullptr;
     QLabel* summaryLabel       = nullptr;
     QLabel* sysInfoLabel       = nullptr;
@@ -81,6 +84,10 @@ private:
     ResultModel* modelProc_ = nullptr;
     ProfilePanel* profilePanel_ = nullptr;
     SearchPanel* searchPanel_ = nullptr;
+    AppPanel* appPanel_ = nullptr;
+    AppearancePanel* appearancePanel_ = nullptr;
+
+    ThemeConfig config_;
 
     // 侧栏导航 + 内容堆叠
     QListWidget* nav_   = nullptr;

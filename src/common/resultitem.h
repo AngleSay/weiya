@@ -77,9 +77,13 @@ struct ResultItem {
     QString  drive;         // 所在盘符 / 卷（如 C:、D:）
     QDateTime lastUsed;     // 最近使用时间（访问时间优先，退回修改时间）
     quint64  pid = 0;       // 进程 PID（仅进程条目）
+    QStringList allPids;    // 同名进程聚合后的全部 PID
     QString  source;        // 启动来源：注册表键 / 启动文件夹 / 运行中
     QString  entryName;     // 注册表值名 / 启动项程序名
     QString  linkPath;      // 启动文件夹 .lnk 完整路径（注册表项为空）
+    QString  version;       // 软件版本号（已安装软件）
+    QString  publisher;      // 软件发布者（已安装软件）
+    QString  cachePath;     // 日志 / 缓存目录线索（已安装软件）
     Advice   advice = Advice::Caution; // 建议级别
 };
 

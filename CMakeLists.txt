@@ -40,6 +40,10 @@ set(SOURCES
     src/ui/resultmodel.cpp
     src/ui/profilepanel.cpp
     src/ui/searchpanel.cpp
+    src/ui/apppanel.cpp
+    src/ui/appearancepanel.cpp
+    src/ui/animatedprogressbar.cpp
+    src/ui/theme.cpp
     src/ui/piechartwidget.cpp
     src/ui/apptheme.cpp
     src/ui/resources/icons.qrc

@@ -63,6 +63,10 @@ private:
     QComboBox*   comboDrive_   = nullptr;
     QComboBox*   comboKind_    = nullptr;
     QComboBox*   comboSort_    = nullptr;
+    QLineEdit*   editMinSize_  = nullptr;
+    QLineEdit*   editMaxSize_  = nullptr;
+    QComboBox*   comboAge_     = nullptr;
+    QLineEdit*   editExt_      = nullptr;
     QPushButton* btnRebuild_   = nullptr;
     QPushButton* btnOpenDir_   = nullptr;
     QPushButton* btnCopyPath_  = nullptr;
