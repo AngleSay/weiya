@@ -65,6 +65,7 @@ void ProcessScanner::scan(QList<ResultItem>& out, ProgressCb cb)
         item.sizeBytes   = mem;
         item.source      = "运行中";
         item.advice      = adv;
+        item.entryName   = name;
         // 说明列只保留进程名；建议级别由“建议”列展示，避免重复。
         item.description = mem <= 0 ? QString("%1（内存信息受限）").arg(name) : name;
         item.allPids     = QStringList{ QString::number(pe.th32ProcessID) };
@@ -77,7 +78,7 @@ void ProcessScanner::scan(QList<ResultItem>& out, ProgressCb cb)
     QMap<QString, ResultItem> agg;
     QMap<QString, int> counts;
     for (const ResultItem& it : raw) {
-        const QString key = it.description.section('（', 0, 0).toLower();
+        const QString key = it.entryName.toLower();
         if (!agg.contains(key)) {
             agg[key] = it;
             counts[key] = 1;
@@ -94,7 +95,7 @@ void ProcessScanner::scan(QList<ResultItem>& out, ProgressCb cb)
     for (auto it = agg.begin(); it != agg.end(); ++it) {
         ResultItem& a = it.value();
         const int n = counts[it.key()];
-        const QString baseName = a.description.section('（', 0, 0);
+        const QString baseName = a.entryName;
         a.description = n > 1 ? QString("%1（%2 个实例）").arg(baseName).arg(n) : baseName;
         a.source = QString("%1 个实例").arg(n);
         out.push_back(a);
