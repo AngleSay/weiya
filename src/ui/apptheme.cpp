@@ -152,11 +152,21 @@ QLabel#pageTitle {
     color: #16283A;
 }
 
-/* 左侧导航栏（深蓝品牌渐变） */
-QListWidget#sideBar {
+/* 左侧导航栏（深蓝品牌渐变整栏） */
+QWidget#sidePanel {
     background-color: qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 #1557A8, stop:1 #1296DB);
+}
+QLabel#sideBrand {
+    color: #FFFFFF;
+    font-size: 19px;
+    font-weight: 700;
+    padding: 22px 18px 16px 18px;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.18);
+}
+QListWidget#sideBar {
+    background-color: transparent;
     border: none;
-    padding: 18px 10px;
+    padding: 12px 10px;
     outline: none;
 }
 QListWidget#sideBar::item {

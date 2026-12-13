@@ -93,8 +93,18 @@ void MainWindow::buildUi()
     root->setContentsMargins(0, 0, 0, 0);
     root->setSpacing(0);
 
-    // ---- 左侧导航栏 ----
-    nav_ = new QListWidget(this);
+    // ---- 左侧导航栏（品牌区 + 菜单）----
+    auto* sideWidget = new QWidget(this);
+    sideWidget->setObjectName("sidePanel");
+    auto* sideLayout = new QVBoxLayout(sideWidget);
+    sideLayout->setContentsMargins(0, 0, 0, 0);
+    sideLayout->setSpacing(0);
+
+    auto* brand = new QLabel("薇雅", sideWidget);
+    brand->setObjectName("sideBrand");
+    sideLayout->addWidget(brand);
+
+    nav_ = new QListWidget(sideWidget);
     nav_->setObjectName("sideBar");
     nav_->setFixedWidth(196);
     nav_->setFrameShape(QFrame::NoFrame);
@@ -104,6 +114,7 @@ void MainWindow::buildUi()
     };
     for (const QString& t : navItems) nav_->addItem(t);
     nav_->setCurrentRow(0);
+    sideLayout->addWidget(nav_, 1);
 
     // ---- 右侧内容堆叠 ----
     stack_ = new QStackedWidget(this);
@@ -117,7 +128,7 @@ void MainWindow::buildUi()
     profilePanel_ = new ProfilePanel(this);
     stack_->addWidget(profilePanel_);
 
-    root->addWidget(nav_);
+    root->addWidget(sideWidget);
     root->addWidget(stack_, 1);
     setCentralWidget(central);
 
