@@ -93,6 +93,10 @@ void addDocs(const QStringList& roots, int topN, QList<ResultItem>& out)
         "doc", "docx", "xls", "xlsx", "ppt", "pptx", "pdf",
         "txt", "md", "csv", "rtf", "odt", "ods"
     };
+    // 聊天软件账号目录位于 Documents 下，其临时 / 缓存文件不计入工作文档。
+    static const QStringList chatSegments = {
+        "tencent files", "wechat files", "xwechat_files"
+    };
 
     QFileInfoList all;
     for (const QString& root : roots) {
@@ -101,6 +105,12 @@ void addDocs(const QStringList& roots, int topN, QList<ResultItem>& out)
         while (it.hasNext()) {
             it.next();
             const QFileInfo fi = it.fileInfo();
+            const QString lc = fi.absoluteFilePath().toLower();
+            bool inChatDir = false;
+            for (const QString& seg : chatSegments) {
+                if (lc.contains(seg)) { inChatDir = true; break; }
+            }
+            if (inChatDir) continue;
             if (docExts.contains(fi.suffix().toLower())) all << fi;
         }
     }

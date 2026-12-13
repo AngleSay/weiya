@@ -31,7 +31,8 @@ void ProcessScanner::scan(QList<ResultItem>& out, ProgressCb cb)
         QString imagePath;
         qint64 mem = 0;
 
-        HANDLE h = OpenProcess(PROCESS_QUERY_INFORMATION, FALSE, pe.th32ProcessID);
+        // 受限信息查询权限更易打开受保护 / 服务进程，避免句柄直接为空。
+        HANDLE h = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, pe.th32ProcessID);
         if (h) {
             WCHAR buf[MAX_PATH];
             DWORD len = MAX_PATH;
@@ -59,7 +60,8 @@ void ProcessScanner::scan(QList<ResultItem>& out, ProgressCb cb)
         item.sizeBytes   = mem;
         item.source      = "运行中";
         item.advice      = adv;
-        item.description = QString("%1 · %2").arg(name, adviceName(adv));
+        // 说明列只保留进程名；建议级别由“建议”列展示，避免重复。
+        item.description = mem <= 0 ? QString("%1（内存信息受限）").arg(name) : name;
         out.push_back(item);
     } while (Process32NextW(snap, &pe));
 

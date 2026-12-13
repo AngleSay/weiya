@@ -11,6 +11,21 @@
 
 namespace dc::indexer {
 
+namespace {
+// 开发依赖 / 构建产物 / 缓存目录：索引时整体跳过，降低索引体积与检索噪音。
+const QStringList kDependencyDirs = {
+    "node_modules", "site-packages", "venv", ".venv", "env", "env3",
+    "__pycache__", ".git", ".idea", ".vscode", ".gradle", ".m2", ".cache",
+    "crashdumps", "crashpad", "logs"
+};
+
+bool isDependencyDir(const QString& dirName)
+{
+    const QString n = dirName.toLower();
+    return kDependencyDirs.contains(n);
+}
+} // namespace
+
 void FileIndex::rebuild(const QStringList& roots, ProgressCb cb)
 {
     clear();
@@ -41,6 +56,9 @@ void FileIndex::rebuild(const QStringList& roots, ProgressCb cb)
                 const QString path = fi.absoluteFilePath();
                 const QString drive = fsutil::driveOf(path);
                 QString ext = fi.suffix().toLower();
+
+                // 依赖 / 缓存目录不入栈，递归阻断其下内容进入索引
+                if (isDir && isDependencyDir(fi.fileName())) continue;
 
                 addEntry(path, fi.fileName(), ext,
                          isDir ? 0 : fi.size(),
@@ -103,7 +121,7 @@ bool FileIndex::matchKeyword(const QString& name, const QString& keyword)
     return name.toLower().contains(kw.toLower());
 }
 
-QList<IndexEntry> FileIndex::search(const IndexQuery& q) const
+QList<IndexEntry> FileIndex::search(const IndexQuery& q, int maxResults) const
 {
     QList<IndexEntry> out;
     for (const IndexEntry& e : entries_) {
@@ -122,6 +140,7 @@ QList<IndexEntry> FileIndex::search(const IndexQuery& q) const
         return q.sortAsc ? less : !less;
     });
 
+    if (maxResults > 0 && out.size() > maxResults) out = out.mid(0, maxResults);
     return out;
 }
 

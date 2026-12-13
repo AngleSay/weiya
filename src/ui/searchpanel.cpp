@@ -232,9 +232,20 @@ void SearchPanel::rebuildIndex()
 void SearchPanel::runSearch()
 {
     if (!indexReady_) return;
+
     const indexer::IndexQuery q = currentQuery();
-    model_->setItems(index_.search(q));
-    statusLabel_->setText(QString("命中 %1 项").arg(model_->count()));
+    if (q.keyword.trimmed().isEmpty()) {
+        // 空关键词不一次性渲染全量索引，避免内存与卡顿；提示输入关键词。
+        model_->clear();
+        statusLabel_->setText(QString("索引就绪，共 %1 项；输入关键词开始检索。").arg(index_.count()));
+        return;
+    }
+
+    const int kMaxResults = 500;
+    const QList<indexer::IndexEntry> hits = index_.search(q, kMaxResults);
+    model_->setItems(hits);
+    const bool truncated = index_.count() > kMaxResults && hits.size() >= kMaxResults;
+    statusLabel_->setText(QString("命中 %1 项%2").arg(hits.size()).arg(truncated ? "（已截断，细化关键词以缩小范围）" : ""));
 }
 
 void SearchPanel::openContainingFolder()

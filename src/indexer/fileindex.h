@@ -39,8 +39,8 @@ public:
     // 重建索引（应在后台线程调用）。roots 为待扫描根目录列表。
     void rebuild(const QStringList& roots, ProgressCb cb);
 
-    // 按查询条件过滤 + 关键词匹配 + 排序，返回结果快照。
-    QList<IndexEntry> search(const IndexQuery& query) const;
+    // 按查询条件过滤 + 关键词匹配 + 排序，返回结果快照；maxResults 限制返回条数（0 不限）。
+    QList<IndexEntry> search(const IndexQuery& query, int maxResults = 500) const;
 
     int     count() const { return entries_.size(); }
     bool    isEmpty() const { return entries_.isEmpty(); }
