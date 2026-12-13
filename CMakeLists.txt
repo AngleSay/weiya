@@ -33,11 +33,13 @@ set(SOURCES
     src/scanner/regorphanscanner.cpp
     src/scanner/privacytracescanner.cpp
     src/scanner/protecteddatascanner.cpp
+    src/indexer/fileindex.cpp
     src/cleaner/cleaner.cpp
     src/ui/main.cpp
     src/ui/mainwindow.cpp
     src/ui/resultmodel.cpp
     src/ui/profilepanel.cpp
+    src/ui/searchpanel.cpp
     src/ui/piechartwidget.cpp
     src/ui/apptheme.cpp
     src/ui/resources/icons.qrc
@@ -49,6 +51,7 @@ target_include_directories(weiya PRIVATE
     src
     src/common
     src/scanner
+    src/indexer
     src/cleaner
     src/ui
 )

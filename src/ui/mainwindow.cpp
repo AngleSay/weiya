@@ -1,6 +1,7 @@
 #include "mainwindow.h"
 #include "resultmodel.h"
 #include "profilepanel.h"
+#include "searchpanel.h"
 #include "piechartwidget.h"
 #include "filesystemutil.h"
 #include "systeminfo.h"
@@ -99,7 +100,7 @@ void MainWindow::buildUi()
     nav_->setFrameShape(QFrame::NoFrame);
     nav_->setSpacing(4);
     const QStringList navItems = {
-        "电脑清理", "进程与启动", "扫描设置", "个人资料"
+        "电脑清理", "进程与启动", "扫描设置", "文件检索", "个人资料"
     };
     for (const QString& t : navItems) nav_->addItem(t);
     nav_->setCurrentRow(0);
@@ -109,6 +110,9 @@ void MainWindow::buildUi()
     stack_->addWidget(buildCleanPage());
     stack_->addWidget(buildProcessPage());
     stack_->addWidget(buildSettingsPage());
+
+    searchPanel_ = new SearchPanel(this);
+    stack_->addWidget(searchPanel_);
 
     profilePanel_ = new ProfilePanel(this);
     stack_->addWidget(profilePanel_);
@@ -355,6 +359,9 @@ QWidget* MainWindow::buildSettingsPage()
 void MainWindow::onNavChanged(int row)
 {
     if (stack_) stack_->setCurrentIndex(row);
+    if (searchPanel_ && stack_->currentWidget() == searchPanel_) {
+        searchPanel_->rebuildIfEmpty();
+    }
 }
 
 QSet<SubCategory> MainWindow::enabledSubs() const

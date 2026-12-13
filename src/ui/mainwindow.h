@@ -22,6 +22,7 @@ namespace dc {
 class ResultModel;
 class PieChartWidget;
 class ProfilePanel;
+class SearchPanel;
 
 class MainWindow : public QMainWindow {
     Q_OBJECT
@@ -79,6 +80,7 @@ private:
     ResultModel* modelFile_ = nullptr;
     ResultModel* modelProc_ = nullptr;
     ProfilePanel* profilePanel_ = nullptr;
+    SearchPanel* searchPanel_ = nullptr;
 
     // 侧栏导航 + 内容堆叠
     QListWidget* nav_   = nullptr;
