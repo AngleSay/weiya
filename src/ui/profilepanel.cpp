@@ -67,6 +67,7 @@ void ProfilePanel::buildUi()
     // 表格
     model_ = new ResultModel(this);
     table_ = new QTableView(this);
+    table_->setAlternatingRowColors(true);
     table_->setModel(model_);
     table_->setSelectionBehavior(QAbstractItemView::SelectRows);
     table_->horizontalHeader()->setStretchLastSection(true);

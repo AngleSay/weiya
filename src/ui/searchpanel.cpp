@@ -141,6 +141,7 @@ void SearchPanel::buildUi()
     // 结果表
     model_ = new SearchResultModel(this);
     table_ = new QTableView(this);
+    table_->setAlternatingRowColors(true);
     table_->setModel(model_);
     table_->setSelectionBehavior(QAbstractItemView::SelectRows);
     table_->setSelectionMode(QAbstractItemView::SingleSelection);

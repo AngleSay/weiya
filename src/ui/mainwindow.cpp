@@ -212,6 +212,7 @@ QWidget* MainWindow::buildCleanPage()
     // 结果表 + 饼图
     modelFile_ = new ResultModel(this);
     tableFile_ = new QTableView(this);
+    tableFile_->setAlternatingRowColors(true);
     tableFile_->setModel(modelFile_);
     tableFile_->setSelectionBehavior(QAbstractItemView::SelectRows);
     tableFile_->horizontalHeader()->setStretchLastSection(true);
@@ -292,6 +293,7 @@ QWidget* MainWindow::buildProcessPage()
 
     modelProc_ = new ResultModel(this);
     tableProc_ = new QTableView(this);
+    tableProc_->setAlternatingRowColors(true);
     tableProc_->setModel(modelProc_);
     tableProc_->setSelectionBehavior(QAbstractItemView::SelectRows);
     tableProc_->horizontalHeader()->setStretchLastSection(true);
