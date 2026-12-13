@@ -45,6 +45,9 @@ jobs:
           New-Item -ItemType Directory -Force -Path "$pkg/config" | Out-Null
           Copy-Item "build/$env:APP_NAME.exe" "$pkg/"
           Copy-Item "config/junk-rules.json" "$pkg/config/"
+          # Qt6Concurrent 未被 windeployqt 自动收集，显式补拷（QtConcurrent::run 依赖）
+          $conc = Join-Path $env:QT_ROOT_DIR "bin/Qt6Concurrent.dll"
+          if (Test-Path $conc) { Copy-Item $conc "$pkg/" }
           windeployqt --release --no-translations "$pkg/$env:APP_NAME.exe"
 
       - name: Upload portable artifact
