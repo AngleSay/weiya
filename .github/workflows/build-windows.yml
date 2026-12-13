@@ -29,18 +29,21 @@ jobs:
           # Widgets / Concurrent 属于 qtbase，无需额外 modules
           cache: true
 
-      - name: Configure CMake
-        run: cmake -S . -B build -G "Visual Studio 17 2022" -A x64
+      - name: Set up MSVC 2022 dev environment
+        uses: ilammy/msvc-dev-cmd@v1
+
+      - name: Configure CMake (Ninja)
+        run: cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
 
       - name: Build Release
-        run: cmake --build build --config Release --parallel
+        run: cmake --build build --parallel
 
       - name: Prepare portable package
         shell: pwsh
         run: |
           $pkg = "dist/$env:APP_NAME"
           New-Item -ItemType Directory -Force -Path "$pkg/config" | Out-Null
-          Copy-Item "build/Release/$env:APP_NAME.exe" "$pkg/"
+          Copy-Item "build/$env:APP_NAME.exe" "$pkg/"
           Copy-Item "config/junk-rules.json" "$pkg/config/"
           windeployqt --release --no-translations "$pkg/$env:APP_NAME.exe"
 
