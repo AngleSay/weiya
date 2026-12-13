@@ -111,6 +111,37 @@ QProgressBar {
     text-align: center;
 }
 QProgressBar::chunk { background-color: #007AFF; border-radius: 6px; }
+
+/* 页面大标题 */
+QLabel#pageTitle {
+    font-size: 20px;
+    font-weight: 700;
+    color: #1D1D1F;
+}
+
+/* 左侧导航栏（深色） */
+QListWidget#sideBar {
+    background-color: #1E2A38;
+    border: none;
+    padding: 10px 8px;
+    outline: none;
+}
+QListWidget#sideBar::item {
+    color: #C9D3DE;
+    padding: 12px 16px;
+    border-radius: 10px;
+    margin: 3px 4px;
+    font-size: 14px;
+}
+QListWidget#sideBar::item:hover {
+    background-color: rgba(255, 255, 255, 0.08);
+    color: #FFFFFF;
+}
+QListWidget#sideBar::item:selected {
+    background-color: #2D6CDF;
+    color: #FFFFFF;
+    font-weight: 600;
+}
 )";
 
 } // namespace

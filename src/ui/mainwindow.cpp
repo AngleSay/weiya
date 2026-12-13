@@ -37,6 +37,9 @@
 #include <QDateTime>
 #include <QFutureWatcher>
 #include <QtConcurrent>
+#include <QListWidget>
+#include <QListWidgetItem>
+#include <QStackedWidget>
 
 namespace dc {
 
@@ -53,7 +56,7 @@ static const struct SubEntry {
     {SubCategory::Thumbnail,      true},
     {SubCategory::RecycleBin,     true},
     {SubCategory::BrowserChrome,  true},
-    {SubCategory::BrowserEdge,   true},
+    {SubCategory::BrowserEdge,    true},
     {SubCategory::UpdateCache,    true},
     {SubCategory::DevCache,       true},
     {SubCategory::BrokenShortcut, true},
@@ -66,30 +69,91 @@ static const struct SubEntry {
     {SubCategory::IdleActive,      false},
     {SubCategory::IdleLow,         false},
     {SubCategory::IdleOld,         true},
-    {SubCategory::IdleStale,      true},
+    {SubCategory::IdleStale,        true},
     {SubCategory::InstalledApp,   false},
     {SubCategory::ProcAgent,       true},
     {SubCategory::ProcSystem,     false},
     {SubCategory::ProcUser,       false},
-    {SubCategory::StartupReg,     true},
+    {SubCategory::StartupReg,      true},
     {SubCategory::StartupFolder,  true},
 };
 
 MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent)
 {
     buildUi();
-    setWindowTitle("C/D 盘垃圾清理工具");
-    resize(1280, 800);
+    setWindowTitle("weiya · 磁盘清理与进程优化");
+    resize(1240, 760);
 }
 
 void MainWindow::buildUi()
 {
-    auto* cleanTab = new QWidget(this);
-    auto* root = new QVBoxLayout(cleanTab);
-    root->setContentsMargins(16, 16, 16, 16);
-    root->setSpacing(14);
+    auto* central = new QWidget(this);
+    auto* root = new QHBoxLayout(central);
+    root->setContentsMargins(0, 0, 0, 0);
+    root->setSpacing(0);
 
-    // ---- 系统与机型信息（系统版本 / 品牌厂商 / 架构） ----
+    // ---- 左侧导航栏 ----
+    nav_ = new QListWidget(this);
+    nav_->setObjectName("sideBar");
+    nav_->setFixedWidth(196);
+    nav_->setFrameShape(QFrame::NoFrame);
+    nav_->setSpacing(4);
+    const QStringList navItems = {
+        "电脑清理", "进程与启动", "扫描设置", "个人资料"
+    };
+    for (const QString& t : navItems) nav_->addItem(t);
+    nav_->setCurrentRow(0);
+
+    // ---- 右侧内容堆叠 ----
+    stack_ = new QStackedWidget(this);
+    stack_->addWidget(buildCleanPage());
+    stack_->addWidget(buildProcessPage());
+    stack_->addWidget(buildSettingsPage());
+
+    profilePanel_ = new ProfilePanel(this);
+    stack_->addWidget(profilePanel_);
+
+    root->addWidget(nav_);
+    root->addWidget(stack_, 1);
+    setCentralWidget(central);
+
+    // ---- 实时防护定时器 ----
+    guardTimer = new QTimer(this);
+    guardTimer->setInterval(4000);
+    connect(guardTimer, &QTimer::timeout, this, &MainWindow::onGuardPoll);
+
+    connect(nav_, &QListWidget::currentRowChanged, this, &MainWindow::onNavChanged);
+    connect(btnScan, &QPushButton::clicked, this, &MainWindow::onScan);
+    connect(btnClean, &QPushButton::clicked, this, &MainWindow::onClean);
+    connect(btnKill, &QPushButton::clicked, this, &MainWindow::onKillProcess);
+    connect(btnDisable, &QPushButton::clicked, this, &MainWindow::onDisableStartup);
+    connect(btnSelectAll, &QPushButton::clicked, this, [this] { onSelectAll(0); });
+    connect(btnSelectAllSub, &QPushButton::clicked, this, [this] { onSelectAllSub(0); });
+    connect(chkGuard, &QCheckBox::toggled, this, [this](bool on) {
+        if (on) { guardTimer->start(); statusLabel->setText("实时防护已开启"); }
+        else    { guardTimer->stop();  statusLabel->setText("实时防护已关闭"); }
+    });
+    connect(comboDim, QOverload<int>::of(&QComboBox::currentIndexChanged),
+            this, [this] { refreshChart(); });
+    connect(comboDrive, QOverload<int>::of(&QComboBox::currentIndexChanged),
+            this, [this] { refreshChart(); });
+    connect(modelFile_, &ResultModel::dataChanged, this, [this] { refreshSummary(); });
+
+    refreshDriveCombo();
+}
+
+QWidget* MainWindow::buildCleanPage()
+{
+    auto* page = new QWidget(this);
+    auto* layout = new QVBoxLayout(page);
+    layout->setContentsMargins(24, 22, 24, 18);
+    layout->setSpacing(14);
+
+    // 标题 + 系统信息
+    auto* titleBox = new QVBoxLayout();
+    titleBox->setSpacing(4);
+    auto* title = new QLabel("电脑清理", this);
+    title->setObjectName("pageTitle");
     sysInfoLabel = new QLabel(this);
     sysInfoLabel->setObjectName("secondary");
     {
@@ -101,32 +165,11 @@ void MainWindow::buildUi()
             QString("系统：%1    机型：%2（%3）    架构：%4")
                 .arg(info.osCaption, machine, info.vendor, info.arch));
     }
-    root->addWidget(sysInfoLabel);
+    titleBox->addWidget(title);
+    titleBox->addWidget(sysInfoLabel);
+    layout->addLayout(titleBox);
 
-    // ---- 卡片：扫描范围（细分类勾选） ----
-    auto* scopeCard = new QFrame;
-    scopeCard->setObjectName("card");
-    auto* scopeLayout = new QVBoxLayout(scopeCard);
-    scopeLayout->setContentsMargins(16, 14, 16, 14);
-    scopeLayout->setSpacing(12);
-
-    auto* scopeTitle = new QLabel("扫描范围", this);
-    scopeTitle->setObjectName("cardTitle");
-    scopeLayout->addWidget(scopeTitle);
-
-    auto* grid = new QGridLayout;
-    grid->setSpacing(10);
-    int col = 0;
-    for (const SubEntry& entry : kSubEntries) {
-        auto* chk = new QCheckBox(subCategoryName(entry.sub), this);
-        chk->setChecked(entry.defaultOn);
-        subChecks_[entry.sub] = chk;
-        grid->addWidget(chk, 0, col++);
-    }
-    scopeLayout->addLayout(grid);
-    root->addWidget(scopeCard);
-
-    // ---- 卡片：工具行（维度 / 磁盘 + 进程操作 + 防护） ----
+    // 操作条
     auto* toolCard = new QFrame;
     toolCard->setObjectName("card");
     auto* toolRow = new QHBoxLayout(toolCard);
@@ -143,15 +186,10 @@ void MainWindow::buildUi()
     btnScan      = new QPushButton("开始扫描", this);
     btnScan->setObjectName("primary");
     btnClean     = new QPushButton("清理所选", this);
-    btnKill      = new QPushButton("结束进程", this);
-    btnDisable   = new QPushButton("禁用启动项", this);
     btnSelectAll = new QPushButton("全选/取消", this);
-    chkGuard     = new QCheckBox("实时防护", this);
     progress     = new QProgressBar(this);
     progress->setRange(0, 100);
     btnClean->setEnabled(false);
-    btnKill->setEnabled(false);
-    btnDisable->setEnabled(false);
 
     auto* dimLabel = new QLabel("分布图", this);
     dimLabel->setObjectName("secondary");
@@ -162,35 +200,32 @@ void MainWindow::buildUi()
     toolRow->addSpacing(12);
     toolRow->addWidget(btnScan);
     toolRow->addWidget(btnClean);
-    toolRow->addWidget(btnKill);
-    toolRow->addWidget(btnDisable);
     toolRow->addWidget(btnSelectAll);
-    toolRow->addWidget(chkGuard);
     toolRow->addWidget(progress, 1);
-    root->addWidget(toolCard);
+    layout->addWidget(toolCard);
 
-    // ---- 结果表格 + 分布图（各包一张白卡片） ----
-    model_ = new ResultModel(this);
-    table = new QTableView(this);
-    table->setModel(model_);
-    table->setSelectionBehavior(QAbstractItemView::SelectRows);
-    table->horizontalHeader()->setStretchLastSection(true);
-    table->setColumnWidth(0, 50);
-    table->setColumnWidth(1, 70);
-    table->setColumnWidth(2, 100);
-    table->setColumnWidth(3, 90);
-    table->setColumnWidth(4, 100);
-    table->setColumnWidth(5, 90);
-    table->setColumnWidth(6, 360);
+    // 结果表 + 饼图
+    modelFile_ = new ResultModel(this);
+    tableFile_ = new QTableView(this);
+    tableFile_->setModel(modelFile_);
+    tableFile_->setSelectionBehavior(QAbstractItemView::SelectRows);
+    tableFile_->horizontalHeader()->setStretchLastSection(true);
+    tableFile_->setColumnWidth(0, 50);
+    tableFile_->setColumnWidth(1, 70);
+    tableFile_->setColumnWidth(2, 100);
+    tableFile_->setColumnWidth(3, 90);
+    tableFile_->setColumnWidth(4, 100);
+    tableFile_->setColumnWidth(5, 90);
+    tableFile_->setColumnWidth(6, 320);
 
     pie_ = new PieChartWidget(this);
-    pie_->setFixedWidth(340);
+    pie_->setFixedWidth(320);
 
     auto* tableCard = new QFrame;
     tableCard->setObjectName("card");
     auto* tableCardLayout = new QVBoxLayout(tableCard);
     tableCardLayout->setContentsMargins(0, 0, 0, 0);
-    tableCardLayout->addWidget(table);
+    tableCardLayout->addWidget(tableFile_);
 
     auto* pieCard = new QFrame;
     pieCard->setObjectName("card");
@@ -203,45 +238,122 @@ void MainWindow::buildUi()
     splitter->addWidget(pieCard);
     splitter->setStretchFactor(0, 1);
     splitter->setStretchFactor(1, 0);
-    root->addWidget(splitter, 1);
+    layout->addWidget(splitter, 1);
 
-    // ---- 底部汇总 ----
+    // 底部状态 + 汇总
     auto* bottom = new QHBoxLayout();
     statusLabel  = new QLabel("就绪", this);
     statusLabel->setObjectName("secondary");
     summaryLabel = new QLabel("", this);
     bottom->addWidget(statusLabel, 1);
     bottom->addWidget(summaryLabel);
-    root->addLayout(bottom);
+    layout->addLayout(bottom);
 
-    // ---- 双标签：磁盘清理 / 个人资料 ----
-    profilePanel_ = new ProfilePanel(this);
-    tabs_ = new QTabWidget(this);
-    tabs_->addTab(cleanTab, "磁盘清理");
-    tabs_->addTab(profilePanel_, "个人资料");
-    setCentralWidget(tabs_);
+    return page;
+}
 
-    // ---- 实时防护定时器 ----
-    guardTimer = new QTimer(this);
-    guardTimer->setInterval(4000);
-    connect(guardTimer, &QTimer::timeout, this, &MainWindow::onGuardPoll);
+QWidget* MainWindow::buildProcessPage()
+{
+    auto* page = new QWidget(this);
+    auto* layout = new QVBoxLayout(page);
+    layout->setContentsMargins(24, 22, 24, 18);
+    layout->setSpacing(14);
 
-    connect(btnScan, &QPushButton::clicked, this, &MainWindow::onScan);
-    connect(btnClean, &QPushButton::clicked, this, &MainWindow::onClean);
-    connect(btnKill, &QPushButton::clicked, this, &MainWindow::onKillProcess);
-    connect(btnDisable, &QPushButton::clicked, this, &MainWindow::onDisableStartup);
-    connect(btnSelectAll, &QPushButton::clicked, this, &MainWindow::onSelectAll);
-    connect(chkGuard, &QCheckBox::toggled, this, [this](bool on) {
-        if (on) { guardTimer->start(); statusLabel->setText("实时防护已开启"); }
-        else    { guardTimer->stop();  statusLabel->setText("实时防护已关闭"); }
-    });
-    connect(comboDim, QOverload<int>::of(&QComboBox::currentIndexChanged),
-            this, [this] { refreshChart(); });
-    connect(comboDrive, QOverload<int>::of(&QComboBox::currentIndexChanged),
-            this, [this] { refreshChart(); });
-    connect(model_, &ResultModel::dataChanged, this, [this] { refreshSummary(); });
+    auto* title = new QLabel("进程与启动", this);
+    title->setObjectName("pageTitle");
+    layout->addWidget(title);
 
-    refreshDriveCombo();
+    auto* hint = new QLabel("监控后台自启代理与开机项；系统关键进程受保护，不会被结束。", this);
+    hint->setObjectName("secondary");
+    layout->addWidget(hint);
+
+    auto* toolCard = new QFrame;
+    toolCard->setObjectName("card");
+    auto* toolRow = new QHBoxLayout(toolCard);
+    toolRow->setContentsMargins(16, 12, 16, 12);
+    toolRow->setSpacing(10);
+
+    btnKill    = new QPushButton("结束进程", this);
+    btnDisable = new QPushButton("禁用启动项", this);
+    chkGuard   = new QCheckBox("实时防护（自动结束可禁用候选）", this);
+    btnKill->setEnabled(false);
+    btnDisable->setEnabled(false);
+
+    toolRow->addWidget(btnKill);
+    toolRow->addWidget(btnDisable);
+    toolRow->addWidget(chkGuard);
+    toolRow->addStretch(1);
+    layout->addWidget(toolCard);
+
+    modelProc_ = new ResultModel(this);
+    tableProc_ = new QTableView(this);
+    tableProc_->setModel(modelProc_);
+    tableProc_->setSelectionBehavior(QAbstractItemView::SelectRows);
+    tableProc_->horizontalHeader()->setStretchLastSection(true);
+    tableProc_->setColumnWidth(0, 50);
+    tableProc_->setColumnWidth(1, 70);
+    tableProc_->setColumnWidth(2, 110);
+    tableProc_->setColumnWidth(4, 100);
+    tableProc_->setColumnWidth(5, 90);
+    tableProc_->setColumnWidth(7, 300);
+
+    auto* tableCard = new QFrame;
+    tableCard->setObjectName("card");
+    auto* tableCardLayout = new QVBoxLayout(tableCard);
+    tableCardLayout->setContentsMargins(0, 0, 0, 0);
+    tableCardLayout->addWidget(tableProc_);
+    layout->addWidget(tableCard, 1);
+
+    return page;
+}
+
+QWidget* MainWindow::buildSettingsPage()
+{
+    auto* page = new QWidget(this);
+    auto* layout = new QVBoxLayout(page);
+    layout->setContentsMargins(24, 22, 24, 18);
+    layout->setSpacing(14);
+
+    auto* title = new QLabel("扫描范围与选项", this);
+    title->setObjectName("pageTitle");
+    layout->addWidget(title);
+
+    auto* card = new QFrame;
+    card->setObjectName("card");
+    auto* cardLayout = new QVBoxLayout(card);
+    cardLayout->setContentsMargins(16, 14, 16, 14);
+    cardLayout->setSpacing(12);
+
+    auto* headRow = new QHBoxLayout;
+    auto* subTitle = new QLabel("勾选需要纳入扫描的细分类", this);
+    subTitle->setObjectName("cardTitle");
+    btnSelectAllSub = new QPushButton("全选/取消", this);
+    headRow->addWidget(subTitle);
+    headRow->addStretch(1);
+    headRow->addWidget(btnSelectAllSub);
+    cardLayout->addLayout(headRow);
+
+    auto* grid = new QGridLayout;
+    grid->setSpacing(10);
+    int row = 0, col = 0;
+    constexpr int kCols = 3;
+    for (const SubEntry& entry : kSubEntries) {
+        auto* chk = new QCheckBox(subCategoryName(entry.sub), this);
+        chk->setChecked(entry.defaultOn);
+        subChecks_[entry.sub] = chk;
+        grid->addWidget(chk, row, col);
+        if (++col >= kCols) { col = 0; ++row; }
+    }
+    cardLayout->addLayout(grid);
+    layout->addWidget(card);
+    layout->addStretch(1);
+
+    return page;
+}
+
+void MainWindow::onNavChanged(int row)
+{
+    if (stack_) stack_->setCurrentIndex(row);
 }
 
 QSet<SubCategory> MainWindow::enabledSubs() const
@@ -270,14 +382,24 @@ void MainWindow::onScan()
 
     auto* watcher = new QFutureWatcher<QList<ResultItem>>(this);
     connect(watcher, &QFutureWatcher<QList<ResultItem>>::finished, this, [this, watcher] {
-        model_->setItems(watcher->result());
+        QList<ResultItem> all = watcher->result();
+        QList<ResultItem> fileItems, procItems;
+        for (const ResultItem& it : all) {
+            if (it.category == Category::RunningProcess || it.category == Category::StartupEntry)
+                procItems << it;
+            else
+                fileItems << it;
+        }
+        modelFile_->setItems(fileItems);
+        modelProc_->setItems(procItems);
+
         scanning_ = false;
         btnScan->setEnabled(true);
         btnClean->setEnabled(true);
         btnKill->setEnabled(true);
         btnDisable->setEnabled(true);
         progress->setValue(100);
-        statusLabel->setText(QString("扫描完成，共 %1 项").arg(model_->totalCount()));
+        statusLabel->setText(QString("扫描完成，共 %1 项").arg(modelFile_->totalCount() + modelProc_->totalCount()));
         refreshSummary();
         refreshDriveCombo();
         refreshChart();
@@ -329,13 +451,13 @@ void MainWindow::onScan()
 
 void MainWindow::onClean()
 {
-    QList<ResultItem> sel = model_->selectedItems();
+    QList<ResultItem> sel = modelFile_->selectedItems();
     if (sel.isEmpty()) {
         QMessageBox::information(this, "提示", "请先勾选要清理的项目。");
         return;
     }
 
-    const qint64 freed = model_->selectedSize();
+    const qint64 freed = modelFile_->selectedSize();
     const int ret = QMessageBox::question(
         this, "确认清理",
         QString("将删除勾选的 %1 项，预计释放 %2。\n此操作不可恢复，是否继续？")
@@ -359,7 +481,7 @@ void MainWindow::onClean()
 
 void MainWindow::onKillProcess()
 {
-    QList<ResultItem> sel = model_->selectedItems();
+    QList<ResultItem> sel = modelProc_->selectedItems();
     QList<ResultItem> procs;
     for (const auto& it : sel) {
         if (it.category == Category::RunningProcess) procs << it;
@@ -393,7 +515,7 @@ void MainWindow::onKillProcess()
 
 void MainWindow::onDisableStartup()
 {
-    QList<ResultItem> sel = model_->selectedItems();
+    QList<ResultItem> sel = modelProc_->selectedItems();
     QList<ResultItem> startups;
     for (const auto& it : sel) {
         if (it.category == Category::StartupEntry) startups << it;
@@ -434,16 +556,24 @@ void MainWindow::onGuardPoll()
 
 void MainWindow::onSelectAll(int)
 {
-    const auto sel = model_->selectedItems();
-    model_->selectAll(sel.size() != model_->totalCount());
+    const auto sel = modelFile_->selectedItems();
+    modelFile_->selectAll(sel.size() != modelFile_->totalCount());
     refreshSummary();
+}
+
+void MainWindow::onSelectAllSub(int)
+{
+    const bool check = !(subChecks_.begin().value()->isChecked());
+    for (auto it = subChecks_.begin(); it != subChecks_.end(); ++it) {
+        it.value()->setChecked(check);
+    }
 }
 
 void MainWindow::refreshSummary()
 {
     summaryLabel->setText(QString("已选 %1 项，预计释放 %2")
-        .arg(model_->selectedItems().size())
-        .arg(fsutil::formatSize(model_->selectedSize())));
+        .arg(modelFile_->selectedItems().size())
+        .arg(fsutil::formatSize(modelFile_->selectedSize())));
 }
 
 void MainWindow::refreshDriveCombo()
@@ -458,7 +588,7 @@ void MainWindow::refreshDriveCombo()
         const QString d = fsutil::driveOf(r);
         if (!drives.contains(d)) drives << d;
     }
-    for (const QString& d : model_->drives()) {
+    for (const QString& d : modelFile_->drives()) {
         if (!drives.contains(d)) drives << d;
     }
     for (const QString& d : drives) comboDrive->addItem(d);
@@ -488,11 +618,11 @@ void MainWindow::refreshChart()
 
     QList<PieSlice> slices;
     switch (comboDim->currentIndex()) {
-    case 0: slices = model_->slicesByCategory(drive); break;
-    case 1: slices = model_->slicesBySubCategory(drive); break;
-    default: slices = model_->slicesByDrive(); break;
+    case 0: slices = modelFile_->slicesByCategory(drive); break;
+    case 1: slices = modelFile_->slicesBySubCategory(drive); break;
+    default: slices = modelFile_->slicesByDrive(); break;
     }
-    pie_->setSlices(slices, model_->totalSize());
+    pie_->setSlices(slices, modelFile_->totalSize());
 }
 
 void MainWindow::appendLog(const QString& message)

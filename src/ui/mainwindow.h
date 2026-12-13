@@ -12,7 +12,9 @@ class QLabel;
 class QTableView;
 class QComboBox;
 class QTimer;
-class QTabWidget;
+class QListWidget;
+class QStackedWidget;
+class QFrame;
 
 namespace dc {
 
@@ -29,12 +31,17 @@ private slots:
     void onScan();
     void onClean();
     void onSelectAll(int state);
+    void onSelectAllSub(int state);
     void onKillProcess();
     void onDisableStartup();
     void onGuardPoll();
+    void onNavChanged(int row);
 
 private:
     void buildUi();
+    QWidget* buildCleanPage();
+    QWidget* buildProcessPage();
+    QWidget* buildSettingsPage();
     void refreshSummary();
     void refreshChart();
     void refreshDriveCombo();
@@ -45,25 +52,33 @@ private:
 
     QHash<SubCategory, QCheckBox*> subChecks_;
 
+    // 电脑清理页
     QPushButton* btnScan      = nullptr;
     QPushButton* btnClean     = nullptr;
     QPushButton* btnSelectAll = nullptr;
+    QPushButton* btnSelectAllSub = nullptr;
     QPushButton* btnKill      = nullptr;
     QPushButton* btnDisable   = nullptr;
-    QCheckBox*   chkGuard      = nullptr;
+    QCheckBox*   chkGuard     = nullptr;
     QTimer*      guardTimer    = nullptr;
     QProgressBar* progress    = nullptr;
     QLabel* statusLabel       = nullptr;
     QLabel* summaryLabel       = nullptr;
     QLabel* sysInfoLabel       = nullptr;
-    QTableView* table         = nullptr;
+    QTableView* tableFile_    = nullptr;
+    QTableView* tableProc_    = nullptr;
     PieChartWidget* pie_      = nullptr;
     QComboBox* comboDim      = nullptr;
     QComboBox* comboDrive     = nullptr;
 
-    ResultModel* model_ = nullptr;
+    ResultModel* modelFile_ = nullptr;
+    ResultModel* modelProc_ = nullptr;
     ProfilePanel* profilePanel_ = nullptr;
-    QTabWidget* tabs_ = nullptr;
+
+    // 侧栏导航 + 内容堆叠
+    QListWidget* nav_   = nullptr;
+    QStackedWidget* stack_ = nullptr;
+
     bool scanning_ = false;
     QStringList monitorLog_;
 };
