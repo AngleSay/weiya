@@ -160,7 +160,7 @@ CleanReport Cleaner::clean(const QList<ResultItem>& items)
 bool Cleaner::killProcess(quint64 pid)
 {
 #ifdef _WIN32
-    HANDLE h = OpenProcess(PROCESS_TERMINAL, FALSE, static_cast<DWORD>(pid));
+    HANDLE h = OpenProcess(PROCESS_TERMINATE, FALSE, static_cast<DWORD>(pid));
     if (!h) return false;
     const BOOL ok = TerminateProcess(h, 0);
     CloseHandle(h);
