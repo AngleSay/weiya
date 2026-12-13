@@ -143,10 +143,11 @@ void SearchPanel::buildUi()
     filterCard->setObjectName("card");
     auto* filterRow = new QHBoxLayout(filterCard);
     filterRow->setContentsMargins(16, 10, 16, 10);
-    filterRow->setSpacing(10);
+    filterRow->setSpacing(12);
 
     auto* sizeLabel = new QLabel("大小", this);
     sizeLabel->setObjectName("secondary");
+    sizeLabel->setMinimumWidth(56);
     editMinSize_ = new QLineEdit(this);
     editMinSize_->setPlaceholderText("最小 MB");
     editMinSize_->setMaximumWidth(90);
@@ -158,6 +159,7 @@ void SearchPanel::buildUi()
 
     auto* ageLabel = new QLabel("修改时间", this);
     ageLabel->setObjectName("secondary");
+    ageLabel->setMinimumWidth(56);
     comboAge_ = new QComboBox(this);
     comboAge_->addItem("不限时间");
     comboAge_->addItem("近 7 天");
@@ -168,6 +170,7 @@ void SearchPanel::buildUi()
 
     auto* extLabel = new QLabel("扩展名", this);
     extLabel->setObjectName("secondary");
+    extLabel->setMinimumWidth(56);
     editExt_ = new QLineEdit(this);
     editExt_->setPlaceholderText("逗号分隔，如 pdf,docx");
     editExt_->setMinimumWidth(180);
@@ -192,6 +195,7 @@ void SearchPanel::buildUi()
     table_->setSelectionBehavior(QAbstractItemView::SelectRows);
     table_->setSelectionMode(QAbstractItemView::SingleSelection);
     table_->horizontalHeader()->setStretchLastSection(true);
+    table_->verticalHeader()->hide();
     table_->setColumnWidth(SearchResultModel::Name, 220);
     table_->setColumnWidth(SearchResultModel::Path, 360);
     table_->setColumnWidth(SearchResultModel::Size, 90);

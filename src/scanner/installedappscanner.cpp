@@ -60,6 +60,18 @@ QDateTime parseInstallDate(const QString& yyyymmdd)
     return {};
 }
 
+// 规范化安装位置：去首尾空白、剥离成对引号、统一为原生分隔符。
+QString normalizeLocation(const QString& raw)
+{
+    QString s = raw.trimmed();
+    if (s.size() >= 2 &&
+        ((s.startsWith('"') && s.endsWith('"')) ||
+         (s.startsWith('\'') && s.endsWith('\'')))) {
+        s = s.mid(1, s.size() - 2).trimmed();
+    }
+    return QDir::toNativeSeparators(s);
+}
+
 } // namespace
 
 void InstalledAppScanner::scan(QList<ResultItem>& out, ProgressCb cb)
@@ -88,7 +100,7 @@ void InstalledAppScanner::scan(QList<ResultItem>& out, ProgressCb cb)
             if (app.value("SystemComponent", 0).toInt() == 1) continue;
             const QString displayVersion = app.value("DisplayVersion").toString().trimmed();
             const QString publisher     = app.value("Publisher").toString().trimmed();
-            const QString location      = app.value("InstallLocation").toString().trimmed();
+            const QString location      = normalizeLocation(app.value("InstallLocation").toString());
             const QString installDate   = app.value("InstallDate").toString().trimmed();
             const quint64 estKb         = app.value("EstimatedSize", 0).toULongLong();
 
@@ -100,7 +112,7 @@ void InstalledAppScanner::scan(QList<ResultItem>& out, ProgressCb cb)
             item.category    = Category::InstalledApp;
             item.subCategory = SubCategory::InstalledApp;
             item.entryName   = name;
-            item.path        = location.isEmpty() ? name : location;
+            item.path        = location;
             item.version     = displayVersion;
             item.publisher   = publisher;
             item.cachePath   = guessCacheDir(location, publisher, name);

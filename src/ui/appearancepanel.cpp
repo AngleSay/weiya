@@ -82,15 +82,22 @@ void AppearancePanel::buildUi()
 
     layout->addWidget(presetCard);
 
-    // 预览块
+    // 预览块：左侧主题色侧栏示意 + 右侧背景色 / 图片区
     auto* previewCard = new QFrame;
     previewCard->setObjectName("card");
-    auto* previewLayout = new QVBoxLayout(previewCard);
-    preview_ = new QLabel(this);
-    preview_->setMinimumHeight(120);
-    preview_->setAlignment(Qt::AlignCenter);
-    preview_->setText("预览");
-    previewLayout->addWidget(preview_);
+    auto* previewOuter = new QVBoxLayout(previewCard);
+    previewOuter->setContentsMargins(12, 12, 12, 12);
+    auto* previewRow = new QHBoxLayout;
+    previewRow->setSpacing(10);
+    previewBar_ = new QFrame(this);
+    previewBar_->setFixedWidth(56);
+    previewBody_ = new QLabel(this);
+    previewBody_->setMinimumHeight(120);
+    previewBody_->setAlignment(Qt::AlignCenter);
+    previewBody_->setText("预览");
+    previewRow->addWidget(previewBar_);
+    previewRow->addWidget(previewBody_, 1);
+    previewOuter->addLayout(previewRow);
     layout->addWidget(previewCard);
 
     auto* actionRow = new QHBoxLayout;
@@ -128,13 +135,17 @@ void AppearancePanel::syncControls()
     btnColor_->setText(cfg_.bgColor);
     btnColor_->setStyleSheet(QString("background-color: %1; color: #1C2E3F;").arg(cfg_.bgColor));
 
-    // 预览块
-    QString previewStyle = QString("background-color: %1; border-radius: 10px;").arg(cfg_.bgColor);
+    // 预览块：左侧主题渐变侧栏，右侧背景纯色 / 图片
+    previewBar_->setStyleSheet(
+        QString("background-color: qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 %1, stop:1 %2); border-radius: 10px;")
+            .arg(cfg_.primary(), cfg_.dark()));
+
+    QString bodyStyle = QString("background-color: %1; border-radius: 10px;").arg(cfg_.bgColor);
     if (cfg_.bgMode == "image" && !cfg_.bgImage.isEmpty() && QFileInfo::exists(cfg_.bgImage)) {
-        previewStyle += QString("background-image: url(%1); background-position: center; background-repeat: no-repeat;")
-                            .arg(QString(cfg_.bgImage).replace('\\', '/'));
+        bodyStyle += QString("background-image: url(%1); background-position: center; background-repeat: no-repeat;")
+                         .arg(QString(cfg_.bgImage).replace('\\', '/'));
     }
-    preview_->setStyleSheet(previewStyle);
+    previewBody_->setStyleSheet(bodyStyle);
 }
 
 void AppearancePanel::onPresetChanged(int index)

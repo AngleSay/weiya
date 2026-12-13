@@ -43,6 +43,9 @@
 #include <QFutureWatcher>
 #include <QtConcurrent>
 #include <QListWidget>
+#include <QDir>
+#include <QSet>
+#include <utility>
 #include <QListWidgetItem>
 #include <QStackedWidget>
 
@@ -237,6 +240,7 @@ QWidget* MainWindow::buildCleanPage()
     tableFile_->setModel(modelFile_);
     tableFile_->setSelectionBehavior(QAbstractItemView::SelectRows);
     tableFile_->horizontalHeader()->setStretchLastSection(true);
+    tableFile_->verticalHeader()->hide();
     // 文件类条目无 PID，隐藏 PID 列，避免无意义占位。
     tableFile_->setColumnHidden(ResultModel::Pid, true);
     tableFile_->setColumnWidth(0, 50);
@@ -244,7 +248,7 @@ QWidget* MainWindow::buildCleanPage()
     tableFile_->setColumnWidth(3, 90);
     tableFile_->setColumnWidth(4, 100);
     tableFile_->setColumnWidth(5, 90);
-    tableFile_->setColumnWidth(6, 320);
+    tableFile_->setColumnWidth(6, 220);
 
     pie_ = new PieChartWidget(this);
     pie_->setFixedWidth(320);
@@ -325,6 +329,7 @@ QWidget* MainWindow::buildProcessPage()
     tableProc_->setModel(modelProc_);
     tableProc_->setSelectionBehavior(QAbstractItemView::SelectRows);
     tableProc_->horizontalHeader()->setStretchLastSection(true);
+    tableProc_->verticalHeader()->hide();
     tableProc_->setColumnWidth(0, 50);
     tableProc_->setColumnWidth(1, 70);
     tableProc_->setColumnWidth(2, 110);
@@ -484,6 +489,22 @@ void MainWindow::onScan()
         // 兜底补全条目所属磁盘
         for (ResultItem& it : out) {
             if (it.drive.isEmpty()) it.drive = fsutil::driveOf(it.path);
+        }
+
+        // 跨扫描器按规范化路径去重：规避正反斜杠 / 大小写造成的重复条目。
+        {
+            QSet<QString> dedup;
+            QList<ResultItem> unique;
+            for (const ResultItem& it : out) {
+                if (it.path.isEmpty()) { unique << it; continue; }
+                const QString norm = QDir::cleanPath(QDir::toNativeSeparators(it.path)).toLower();
+                const QString key = QString::number(static_cast<int>(it.category)) + "|"
+                                  + QString::number(static_cast<int>(it.subCategory)) + "|" + norm;
+                if (dedup.contains(key)) continue;
+                dedup.insert(key);
+                unique << it;
+            }
+            out = std::move(unique);
         }
 
         // 单盘筛选：文件类条目按磁盘匹配；进程 / 启动项等全局项（drive 为空）保留

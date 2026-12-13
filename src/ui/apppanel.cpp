@@ -74,6 +74,7 @@ void AppPanel::buildUi()
     table_->setSelectionBehavior(QAbstractItemView::SelectRows);
     table_->setSelectionMode(QAbstractItemView::SingleSelection);
     table_->horizontalHeader()->setStretchLastSection(true);
+    table_->verticalHeader()->hide();
     table_->setColumnWidth(Name, 220);
     table_->setColumnWidth(Version, 100);
     table_->setColumnWidth(Publisher, 150);
@@ -156,7 +157,7 @@ void AppPanel::fillTable(const QList<ResultItem>& items)
             it.entryName.isEmpty() ? it.description : it.entryName,
             it.version.isEmpty() ? "—" : it.version,
             it.publisher.isEmpty() ? "—" : it.publisher,
-            it.path,
+            it.path.isEmpty() ? "—" : it.path,
             it.cachePath.isEmpty() ? "—" : it.cachePath,
             fsutil::formatSize(it.sizeBytes),
             date

@@ -87,6 +87,8 @@ void ProcessScanner::scan(QList<ResultItem>& out, ProgressCb cb)
             a.sizeBytes += it.sizeBytes;
             a.allPids   << QString::number(it.pid);
             ++counts[key];
+            // 首实例路径可能因权限受限取不到，用组内首个有效路径回填。
+            if (a.path.isEmpty() && !it.path.isEmpty()) a.path = it.path;
             // 建议级别取组内最严格：任一实例受保护则整组受保护。
             if (it.advice == Advice::Keep) a.advice = Advice::Keep;
         }

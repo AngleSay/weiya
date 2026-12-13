@@ -6,6 +6,7 @@ class QComboBox;
 class QPushButton;
 class QLabel;
 class QLineEdit;
+class QFrame;
 
 namespace dc {
 
@@ -37,7 +38,8 @@ private:
     QPushButton* btnColor_   = nullptr;
     QPushButton* btnImage_   = nullptr;
     QLineEdit*  editImage_   = nullptr;
-    QLabel*     preview_     = nullptr;
+    QFrame*     previewBar_  = nullptr;
+    QLabel*     previewBody_ = nullptr;
     QPushButton* btnApply_   = nullptr;
     QPushButton* btnReset_   = nullptr;
 };

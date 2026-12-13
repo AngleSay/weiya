@@ -175,6 +175,19 @@ QProgressBar::chunk {
     border-radius: 8px;
 }
 
+/* 滚动条：细轨道 + 主题色滑块，隐藏两端箭头 */
+QScrollBar:horizontal { height: 10px; background: transparent; margin: 0; }
+QScrollBar:vertical   { width: 10px;  background: transparent; margin: 0; }
+QScrollBar::handle:horizontal {
+    background: #C4D8E8; border-radius: 5px; min-width: 32px;
+}
+QScrollBar::handle:vertical {
+    background: #C4D8E8; border-radius: 5px; min-height: 32px;
+}
+QScrollBar::handle:horizontal:hover, QScrollBar::handle:vertical:hover { background: %1; }
+QScrollBar::add-line, QScrollBar::sub-line { width: 0; height: 0; }
+QScrollBar::add-page, QScrollBar::sub-page { background: transparent; }
+
 /* 页面大标题 */
 QLabel#pageTitle {
     font-size: 22px;
