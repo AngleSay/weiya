@@ -495,9 +495,10 @@ void MainWindow::onScan()
         {
             QSet<QString> dedup;
             QList<ResultItem> unique;
-            for (const ResultItem& it : out) {
+            for (ResultItem& it : out) {
                 if (it.path.isEmpty()) { unique << it; continue; }
-                const QString norm = QDir::cleanPath(QDir::toNativeSeparators(it.path)).toLower();
+                it.path = QDir::toNativeSeparators(it.path);
+                const QString norm = QDir::cleanPath(it.path).toLower();
                 const QString key = QString::number(static_cast<int>(it.category)) + "|"
                                   + QString::number(static_cast<int>(it.subCategory)) + "|" + norm;
                 if (dedup.contains(key)) continue;

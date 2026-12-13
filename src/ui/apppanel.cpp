@@ -75,13 +75,13 @@ void AppPanel::buildUi()
     table_->setSelectionMode(QAbstractItemView::SingleSelection);
     table_->horizontalHeader()->setStretchLastSection(true);
     table_->verticalHeader()->hide();
-    table_->setColumnWidth(Name, 220);
-    table_->setColumnWidth(Version, 100);
-    table_->setColumnWidth(Publisher, 150);
-    table_->setColumnWidth(Location, 320);
-    table_->setColumnWidth(Cache, 260);
-    table_->setColumnWidth(Size, 90);
-    table_->setColumnWidth(Date, 110);
+    table_->setColumnWidth(Name, 180);
+    table_->setColumnWidth(Version, 90);
+    table_->setColumnWidth(Publisher, 130);
+    table_->setColumnWidth(Location, 220);
+    table_->setColumnWidth(Cache, 170);
+    table_->setColumnWidth(Size, 80);
+    table_->setColumnWidth(Date, 100);
 
     auto* tableCard = new QFrame;
     tableCard->setObjectName("card");
