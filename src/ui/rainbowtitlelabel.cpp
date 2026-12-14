@@ -53,8 +53,8 @@ void RainbowTitleLabel::paintEvent(QPaintEvent* ev)
     p.setFont(f);
 
     const QFontMetrics fm(f);
-    const QRect r = rect();
-    const int tx = r.left();
+    const QRect r = contentsRect();
+    const int tx = r.left() + (r.width() - fm.horizontalAdvance(text)) / 2;
     const int ty = r.top() + (r.height() + fm.ascent() - fm.descent()) / 2;
 
     // 3D 浮雕：多层右下偏移深色阴影（由浅到深叠加）

@@ -30,6 +30,7 @@ private slots:
 private:
     void buildUi();
     void syncControls();
+    void commit();   // 持久化当前配置并通知主窗口实时应用
 
     ThemeConfig cfg_;
 

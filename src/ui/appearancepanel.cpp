@@ -37,66 +37,80 @@ void AppearancePanel::buildUi()
     hint->setObjectName("secondary");
     layout->addWidget(hint);
 
-    // 主题色卡片
-    auto* presetCard = new QFrame;
-    presetCard->setObjectName("card");
-    auto* presetLayout = new QVBoxLayout(presetCard);
-    presetLayout->setContentsMargins(16, 14, 16, 14);
-    presetLayout->setSpacing(12);
+    // 卡片：主题与背景
+    auto* card = new QFrame;
+    card->setObjectName("card");
+    auto* cardLayout = new QVBoxLayout(card);
+    cardLayout->setContentsMargins(18, 16, 18, 16);
+    cardLayout->setSpacing(14);
 
+    // 主题色
     auto* presetRow = new QHBoxLayout;
+    presetRow->setSpacing(12);
     auto* presetLabel = new QLabel("主题色", this);
-    presetLabel->setFixedWidth(72);
+    presetLabel->setFixedWidth(80);
     comboPreset_ = new QComboBox(this);
     for (const ThemePreset& p : themePresets()) comboPreset_->addItem(p.name, p.key);
     presetRow->addWidget(presetLabel);
     presetRow->addWidget(comboPreset_, 1);
-    presetLayout->addLayout(presetRow);
+    cardLayout->addLayout(presetRow);
 
+    // 背景模式
     auto* bgRow = new QHBoxLayout;
+    bgRow->setSpacing(12);
     auto* bgLabel = new QLabel("背景模式", this);
-    bgLabel->setFixedWidth(72);
+    bgLabel->setFixedWidth(80);
     comboBgMode_ = new QComboBox(this);
     comboBgMode_->addItem("纯色", "color");
     comboBgMode_->addItem("图片", "image");
     bgRow->addWidget(bgLabel);
     bgRow->addWidget(comboBgMode_, 1);
-    presetLayout->addLayout(bgRow);
+    cardLayout->addLayout(bgRow);
 
+    // 背景颜色
     auto* colorRow = new QHBoxLayout;
+    colorRow->setSpacing(12);
     auto* colorLabel = new QLabel("背景颜色", this);
-    colorLabel->setFixedWidth(72);
+    colorLabel->setFixedWidth(80);
     btnColor_ = new QPushButton(this);
-    btnColor_->setFixedWidth(120);
+    btnColor_->setFixedHeight(34);
+    btnColor_->setMinimumWidth(150);
     colorRow->addWidget(colorLabel);
     colorRow->addWidget(btnColor_);
     colorRow->addStretch(1);
-    presetLayout->addLayout(colorRow);
+    cardLayout->addLayout(colorRow);
 
+    // 背景图片
     auto* imageRow = new QHBoxLayout;
+    imageRow->setSpacing(12);
     auto* imageLabel = new QLabel("背景图片", this);
-    imageLabel->setFixedWidth(72);
+    imageLabel->setFixedWidth(80);
     editImage_ = new QLineEdit(this);
     editImage_->setPlaceholderText("选择本地图片作为背景（留空则纯色）");
     btnImage_ = new QPushButton("浏览…", this);
+    btnImage_->setFixedHeight(34);
     imageRow->addWidget(imageLabel);
     imageRow->addWidget(editImage_, 1);
     imageRow->addWidget(btnImage_);
-    presetLayout->addLayout(imageRow);
+    cardLayout->addLayout(imageRow);
 
-    layout->addWidget(presetCard);
+    layout->addWidget(card);
 
-    // 预览块：左侧主题色侧栏示意 + 右侧背景色 / 图片区
+    // 预览卡片
     auto* previewCard = new QFrame;
     previewCard->setObjectName("card");
     auto* previewOuter = new QVBoxLayout(previewCard);
-    previewOuter->setContentsMargins(12, 12, 12, 12);
+    previewOuter->setContentsMargins(16, 14, 16, 14);
+    previewOuter->setSpacing(12);
+    auto* previewHead = new QLabel("效果预览", this);
+    previewHead->setObjectName("cardTitle");
+    previewOuter->addWidget(previewHead);
     auto* previewRow = new QHBoxLayout;
-    previewRow->setSpacing(10);
+    previewRow->setSpacing(12);
     previewBar_ = new QFrame(this);
-    previewBar_->setFixedWidth(56);
+    previewBar_->setFixedWidth(60);
     previewBody_ = new QLabel(this);
-    previewBody_->setMinimumHeight(120);
+    previewBody_->setMinimumHeight(130);
     previewBody_->setAlignment(Qt::AlignCenter);
     previewBody_->setText("预览");
     previewRow->addWidget(previewBar_);
@@ -104,6 +118,7 @@ void AppearancePanel::buildUi()
     previewOuter->addLayout(previewRow);
     layout->addWidget(previewCard);
 
+    // 操作行
     auto* actionRow = new QHBoxLayout;
     btnApply_ = new QPushButton("应用", this);
     btnApply_->setObjectName("primary");
@@ -145,23 +160,39 @@ void AppearancePanel::syncControls()
             .arg(cfg_.primary(), cfg_.dark()));
 
     QString bodyStyle = QString("background-color: %1; border-radius: 10px;").arg(cfg_.bgColor);
-    if (cfg_.bgMode == "image" && !cfg_.bgImage.isEmpty() && QFileInfo::exists(cfg_.bgImage)) {
-        bodyStyle += QString("background-image: url(%1); background-position: center; background-repeat: no-repeat;")
-                         .arg(QString(cfg_.bgImage).replace('\\', '/'));
+    bool imageOk = false;
+    if (cfg_.bgMode == "image" && !cfg_.bgImage.isEmpty()) {
+        if (QFileInfo::exists(cfg_.bgImage)) {
+            QString p = cfg_.bgImage;
+            p.replace('\\', '/');
+            bodyStyle += QString("background-image: url(\"%1\"); background-position: center; background-repeat: no-repeat; background-size: cover;")
+                             .arg(p);
+            imageOk = true;
+        }
     }
+    editImage_->setStyleSheet(imageOk ? QString() : (cfg_.bgMode == "image" && !cfg_.bgImage.isEmpty()
+                                                          ? "border-color: #F2555A;" : QString()));
     previewBody_->setStyleSheet(bodyStyle);
+}
+
+void AppearancePanel::commit()
+{
+    cfg_.save();
+    emit themeApplied(cfg_);
 }
 
 void AppearancePanel::onPresetChanged(int index)
 {
     cfg_.preset = comboPreset_->itemData(index).toString();
     syncControls();
+    commit();
 }
 
 void AppearancePanel::onBgModeChanged(int index)
 {
     cfg_.bgMode = comboBgMode_->itemData(index).toString();
     syncControls();
+    commit();
 }
 
 void AppearancePanel::onPickColor()
@@ -171,6 +202,7 @@ void AppearancePanel::onPickColor()
     cfg_.bgColor = c.name();
     cfg_.bgMode = "color";
     syncControls();
+    commit();
 }
 
 void AppearancePanel::onPickImage()
@@ -182,20 +214,19 @@ void AppearancePanel::onPickImage()
     cfg_.bgImage = path;
     cfg_.bgMode = "image";
     syncControls();
+    commit();
 }
 
 void AppearancePanel::onApply()
 {
-    cfg_.save();
-    emit themeApplied(cfg_);
+    commit();
 }
 
 void AppearancePanel::onReset()
 {
     cfg_ = ThemeConfig{};
-    cfg_.save();
     syncControls();
-    emit themeApplied(cfg_);
+    commit();
 }
 
 } // namespace dc

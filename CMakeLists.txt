@@ -45,6 +45,7 @@ set(SOURCES
     src/ui/searchpanel.cpp
     src/ui/apppanel.cpp
     src/ui/appearancepanel.cpp
+    src/ui/backgroundwidget.cpp
     src/ui/animatedprogressbar.cpp
     src/ui/rainbowtitlelabel.cpp
     src/ui/theme.cpp

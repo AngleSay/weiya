@@ -4,50 +4,26 @@
 #include <QApplication>
 #include <QFont>
 #include <QStringList>
-#include <QDir>
 
 namespace dc {
-
-namespace {
-
-// 转义 QSS url 中的路径分隔符与空格
-QString qssUrl(const QString& path)
-{
-    QString p = QDir::toNativeSeparators(path);
-    p.replace('\\', '/');
-    return QString("url(%1)").arg(p);
-}
-
-} // namespace
 
 QString buildStyleSheet(const ThemeConfig& cfg)
 {
     const QString primary = cfg.primary();
     const QString dark    = cfg.dark();
-    const QString bg      = cfg.bgColor;
 
-    QString backgroundRule;
-    if (cfg.bgMode == "image" && !cfg.bgImage.isEmpty()) {
-        backgroundRule = QString(
-            "background-color: %1;\n"
-            "background-image: %2;\n"
-            "background-repeat: no-repeat;\n"
-            "background-position: center;\n"
-            "background-attachment: scroll;")
-            .arg(bg, qssUrl(cfg.bgImage));
-    } else {
-        backgroundRule = QString("background-color: %1;").arg(bg);
-    }
+    // 基底纯色与背景图统一由底层 BackgroundWidget 自绘；全局控件不填不透明底色，
+    // 保证页面间隙能透出背景图，卡片/侧栏/表格等容器在下方规则中各自给色。
 
     return QString::fromUtf8(R"(
 /* ============ 全局基底 ============ */
 QWidget {
-    %background%
     color: #1C2E3F;
     font-family: "Microsoft YaHei", "PingFang SC", "Segoe UI", sans-serif;
     font-size: 13px;
 }
 QLabel { background: transparent; }
+QWidget#bodyRoot, QStackedWidget#stackRoot, QWidget#pageRoot { background: transparent; }
 
 /* ============ 卡片：白底 + 柔和投影（阴影由 GraphicsEffect 挂载） ============ */
 QFrame#card {
@@ -213,13 +189,8 @@ QLabel#sideBrand {
     color: #FFFFFF;
     font-size: 20px;
     font-weight: 700;
-    padding: 24px 20px 2px 20px;
-}
-QLabel#sideCaption {
-    color: rgba(255, 255, 255, 0.68);
-    font-size: 11px;
-    padding: 0 20px 14px 20px;
-    border-bottom: 1px solid rgba(255, 255, 255, 0.16);
+    alignment: center;
+    padding: 18px 20px 2px 20px;
 }
 QLabel#sideFooter {
     color: rgba(255, 255, 255, 0.55);
@@ -255,7 +226,6 @@ QListWidget#sideBar::item:selected {
 QFrame#titleBar {
     background-color: transparent;
     border: none;
-    border-bottom: 1px solid #E2ECF4;
     min-height: 40px;
     max-height: 40px;
 }
@@ -264,20 +234,43 @@ QLabel#titleBrand {
     font-size: 15px;
     font-weight: 700;
 }
-QPushButton#titleBtn {
+QPushButton#titleBtn, QPushButton#titleClose {
     background-color: transparent;
     border: none;
     border-radius: 8px;
-    color: #4A6176;
-    font-size: 13px;
+    color: rgba(255, 255, 255, 0.88);
+    font-size: 14px;
+    font-weight: 500;
     padding: 0;
+    outline: none;
 }
-QPushButton#titleBtn:hover { background-color: #E7EFF7; color: #1C2E3F; }
-QPushButton#titleClose:hover { background-color: #F2555A; color: #FFFFFF; }
+QPushButton#titleBtn:hover { background-color: rgba(255, 255, 255, 0.16); color: #FFFFFF; }
+QPushButton#titleBtn:pressed { background-color: rgba(255, 255, 255, 0.26); }
+QPushButton#titleClose:hover { background-color: #E8404A; color: #FFFFFF; }
+QPushButton#titleClose:pressed { background-color: #C9333D; }
+QPushButton#titleBtn:focus, QPushButton#titleClose:focus { outline: none; border: none; }
 
 /* 内置菜单栏不使用：透明无边框 */
 QMenuBar { background: transparent; border: none; }
 QMenuBar::item { background: transparent; color: #1C2E3F; }
+
+/* ============ 设置页标签栏 ============ */
+QTabWidget#settingsTabs::pane { border: none; background: transparent; }
+QTabWidget#settingsTabs QTabBar::tab {
+    background: rgba(255, 255, 255, 0.55);
+    color: #2B4A63;
+    padding: 8px 18px;
+    border: none;
+    border-radius: 10px;
+    margin-right: 6px;
+    font-weight: 500;
+}
+QTabWidget#settingsTabs QTabBar::tab:hover { background: rgba(255, 255, 255, 0.82); }
+QTabWidget#settingsTabs QTabBar::tab:selected {
+    background: #FFFFFF;
+    color: %1;
+    font-weight: 600;
+}
 
 /* ============ 空态引导与状态栏 ============ */
 QWidget#emptyState { background: transparent; }
@@ -291,8 +284,7 @@ QFrame#statusCard {
     border: 1px solid #E2ECF4;
     border-radius: 12px;
 }
-)").arg(primary, dark)
-        .replace("%background%", backgroundRule);
+)").arg(primary, dark);
 }
 
 void applyTheme(QApplication& app, const ThemeConfig& cfg)

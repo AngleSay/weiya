@@ -28,6 +28,7 @@ class ProfilePanel;
 class SearchPanel;
 class AppPanel;
 class AppearancePanel;
+class BackgroundWidget;
 
 class MainWindow : public QMainWindow {
     Q_OBJECT
@@ -110,6 +111,7 @@ private:
     // 侧栏导航 + 内容堆叠
     QListWidget* nav_   = nullptr;
     QStackedWidget* stack_ = nullptr;
+    BackgroundWidget* background_ = nullptr;
 
     // 无边框自定义标题栏
     QFrame* titleBar_  = nullptr;

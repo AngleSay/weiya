@@ -5,6 +5,7 @@
 #include "apppanel.h"
 #include "appearancepanel.h"
 #include "apptheme.h"
+#include "backgroundwidget.h"
 #include "rainbowtitlelabel.h"
 #include "piechartwidget.h"
 #include "mutedtextdelegate.h"
@@ -13,6 +14,8 @@
 #include "cleaner/cleaner.h"
 #include "cleaner/cleanhistory.h"
 #include "common/ruleconfig.h"
+
+#include <QSizePolicy>
 
 #include "scanner/basescanner.h"
 #include "scanner/emptyfolderscanner.h"
@@ -61,6 +64,7 @@
 #include <utility>
 #include <QListWidgetItem>
 #include <QStackedWidget>
+#include <QTabWidget>
 
 namespace dc {
 
@@ -135,7 +139,9 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent)
 
 void MainWindow::buildUi()
 {
-    auto* central = new QWidget(this);
+    background_ = new BackgroundWidget(this);
+    background_->setTheme(config_);
+    auto* central = background_;
     auto* outer = new QVBoxLayout(central);
     outer->setContentsMargins(0, 0, 0, 0);
     outer->setSpacing(0);
@@ -144,24 +150,23 @@ void MainWindow::buildUi()
     titleBar_ = new QFrame(central);
     titleBar_->setObjectName("titleBar");
     auto* titleLayout = new QHBoxLayout(titleBar_);
-    titleLayout->setContentsMargins(16, 0, 10, 0);
-    titleLayout->setSpacing(8);
+    titleLayout->setContentsMargins(12, 0, 10, 0);
+    titleLayout->setSpacing(6);
 
-    btnMin_   = new QPushButton("—", titleBar_);
+    btnMin_   = new QPushButton("−", titleBar_);
     btnMax_   = new QPushButton("▢", titleBar_);
     btnClose_ = new QPushButton("✕", titleBar_);
     for (QPushButton* b : {btnMin_, btnMax_, btnClose_}) {
         b->setObjectName("titleBtn");
-        b->setFixedSize(38, 30);
+        b->setFixedSize(34, 30);
         b->setCursor(Qt::PointingHandCursor);
     }
     btnClose_->setObjectName("titleClose");
 
-    titleLayout->addStretch(1);
     titleLayout->addWidget(btnMin_);
     titleLayout->addWidget(btnMax_);
     titleLayout->addWidget(btnClose_);
-    outer->addWidget(titleBar_);
+    titleLayout->addStretch(1);
 
     connect(btnMin_, &QPushButton::clicked, this, &QMainWindow::showMinimized);
     connect(btnClose_, &QPushButton::clicked, this, &QMainWindow::close);
@@ -178,13 +183,14 @@ void MainWindow::buildUi()
     sideLayout->setContentsMargins(0, 0, 0, 0);
     sideLayout->setSpacing(0);
 
-    // 品牌区：名称 + 一句话定位，撑起侧栏顶部视觉重心
+    // 顶部窗口控制行并入侧栏（透明背景透出侧栏渐变，避免顶部留白）
+    sideLayout->addWidget(titleBar_);
+
+    // 品牌区：名称撑起侧栏顶部视觉重心
     auto* sideBrand = new RainbowTitleLabel("WeiYa", sideWidget);
     sideBrand->setObjectName("sideBrand");
-    auto* sideCaption = new QLabel("磁盘清理 · 自启管理", sideWidget);
-    sideCaption->setObjectName("sideCaption");
+    sideBrand->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Preferred);
     sideLayout->addWidget(sideBrand);
-    sideLayout->addWidget(sideCaption);
 
     nav_ = new QListWidget(sideWidget);
     nav_->setObjectName("sideBar");
@@ -193,12 +199,11 @@ void MainWindow::buildUi()
     nav_->setSpacing(2);
     nav_->setIconSize(QSize(17, 17));
     const QStringList navItems = {
-        "电脑清理", "进程与启动", "软件管理", "文件检索", "个人资料", "扫描设置", "外观"
+        "电脑清理", "进程与启动", "软件管理", "文件检索", "个人资料", "设置"
     };
     const QStringList navIcons = {
         ":/icons/clean.svg", ":/icons/process.svg", ":/icons/app.svg",
-        ":/icons/search.svg", ":/icons/profile.svg", ":/icons/settings.svg",
-        ":/icons/theme.svg"
+        ":/icons/search.svg", ":/icons/profile.svg", ":/icons/settings.svg"
     };
     for (int i = 0; i < navItems.size(); ++i) {
         auto* item = new QListWidgetItem(QIcon(navIcons.at(i)), navItems.at(i));
@@ -214,6 +219,7 @@ void MainWindow::buildUi()
 
     // ---- 右侧内容堆叠（顺序与左侧导航一一对应）----
     stack_ = new QStackedWidget(this);
+    stack_->setObjectName("stackRoot");
     stack_->addWidget(buildCleanPage());       // 0 电脑清理
     stack_->addWidget(buildProcessPage());     // 1 进程与启动
     appPanel_ = new AppPanel(this);
@@ -222,17 +228,24 @@ void MainWindow::buildUi()
     stack_->addWidget(searchPanel_);           // 3 文件检索
     profilePanel_ = new ProfilePanel(this);
     stack_->addWidget(profilePanel_);          // 4 个人资料
-    stack_->addWidget(buildSettingsPage());    // 5 扫描设置
+
+    // 设置页：扫描设置 + 外观 作为内部子标签
+    auto* settingsTabs = new QTabWidget(this);
+    settingsTabs->setObjectName("settingsTabs");
+    settingsTabs->addTab(buildSettingsPage(), "扫描设置");
     appearancePanel_ = new AppearancePanel(this);
-    stack_->addWidget(appearancePanel_);       // 6 外观
+    settingsTabs->addTab(appearancePanel_, "外观");
+    stack_->addWidget(settingsTabs);           // 5 设置
 
     connect(appearancePanel_, &AppearancePanel::themeApplied, this, [this](const ThemeConfig& cfg) {
         config_ = cfg;
         applyTheme(*static_cast<QApplication*>(qApp), cfg);
+        if (background_) background_->setTheme(cfg);
         if (pie_) pie_->setAccentColor(QColor(cfg.primary()));
     });
 
     auto* body = new QWidget(central);
+    body->setObjectName("bodyRoot");
     auto* root = new QHBoxLayout(body);
     root->setContentsMargins(0, 0, 0, 0);
     root->setSpacing(0);
@@ -664,6 +677,7 @@ void MainWindow::onScan()
         btnKill->setEnabled(true);
         btnDisable->setEnabled(true);
         progress->setValue(100);
+        QTimer::singleShot(600, progress, &QWidget::hide);
         statusLabel->setText(QString("扫描完成，共 %1 项").arg(modelFile_->totalCount() + modelProc_->totalCount()));
         refreshSummary();
         refreshDriveCombo();
@@ -896,6 +910,7 @@ void MainWindow::onRefreshProcess()
         btnKill->setEnabled(true);
         btnDisable->setEnabled(true);
         progressProc_->setValue(100);
+        QTimer::singleShot(600, progressProc_, &QWidget::hide);
         updateProcessEmptyState();
         watcherProc_->deleteLater();
         watcherProc_ = nullptr;
