@@ -35,6 +35,7 @@ set(SOURCES
     src/scanner/protecteddatascanner.cpp
     src/indexer/fileindex.cpp
     src/cleaner/cleaner.cpp
+    src/cleaner/uninstaller.cpp
     src/ui/main.cpp
     src/ui/mainwindow.cpp
     src/ui/resultmodel.cpp

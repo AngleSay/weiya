@@ -1,6 +1,8 @@
 #include "apppanel.h"
 #include "filesystemutil.h"
 #include "scanner/installedappscanner.h"
+#include "cleaner/uninstaller.h"
+#include "cleaner/cleaner.h"
 
 #include <QLineEdit>
 #include <QPushButton>
@@ -15,6 +17,7 @@
 #include <QUrl>
 #include <QApplication>
 #include <QClipboard>
+#include <QMessageBox>
 #include <QFutureWatcher>
 #include <QtConcurrent>
 #include <QFileInfo>
@@ -57,11 +60,14 @@ void AppPanel::buildUi()
     btnRefresh_->setObjectName("primary");
     btnOpenDir_ = new QPushButton("打开安装目录", this);
     btnCopyPath_ = new QPushButton("复制路径", this);
+    btnUninstall_ = new QPushButton("卸载", this);
+    btnUninstall_->setObjectName("danger");
 
     toolRow->addWidget(editSearch_, 1);
     toolRow->addWidget(btnRefresh_);
     toolRow->addWidget(btnOpenDir_);
     toolRow->addWidget(btnCopyPath_);
+    toolRow->addWidget(btnUninstall_);
     layout->addWidget(toolCard);
 
     model_ = new QStandardItemModel(this);
@@ -98,6 +104,7 @@ void AppPanel::buildUi()
     connect(btnRefresh_, &QPushButton::clicked, this, &AppPanel::reload);
     connect(btnOpenDir_, &QPushButton::clicked, this, &AppPanel::openInstallDir);
     connect(btnCopyPath_, &QPushButton::clicked, this, &AppPanel::copyPath);
+    connect(btnUninstall_, &QPushButton::clicked, this, &AppPanel::onUninstall);
     connect(table_, &QTableView::doubleClicked, this, &AppPanel::openInstallDir);
 }
 
@@ -149,6 +156,7 @@ void AppPanel::onSearch(const QString& text)
 
 void AppPanel::fillTable(const QList<ResultItem>& items)
 {
+    shownItems_ = items;
     model_->removeRows(0, model_->rowCount());
     for (const ResultItem& it : items) {
         const QString date = it.lastUsed.isValid()
@@ -192,6 +200,55 @@ void AppPanel::copyPath()
     if (path.isEmpty()) return;
     QApplication::clipboard()->setText(path);
     statusLabel_->setText("已复制路径：" + path);
+}
+
+void AppPanel::onUninstall()
+{
+    const int row = table_->currentIndex().row();
+    if (row < 0 || row >= shownItems_.size()) {
+        QMessageBox::information(this, "卸载软件", "请先在列表中选中一个软件。");
+        return;
+    }
+
+    const ResultItem app = shownItems_.at(row);
+    if (app.uninstallCmd.trimmed().isEmpty()) {
+        QMessageBox::warning(this, "无法卸载",
+            "该软件未提供官方卸载命令，可能为绿色软件或系统组件，可手动定位安装目录删除。");
+        return;
+    }
+
+    const auto r1 = QMessageBox::question(
+        this, "卸载软件",
+        QString("即将调用「%1」的官方卸载向导。\n\n"
+                "请在向导中按提示完成卸载，本工具不会直接删除程序文件。\n\n"
+                "是否现在启动卸载向导？").arg(app.entryName));
+    if (r1 != QMessageBox::Yes) return;
+
+    Uninstaller uninstaller;
+    if (!uninstaller.runOfficialUninstall(app)) {
+        QMessageBox::warning(this, "启动失败", "未能启动官方卸载器，请检查软件是否已被删除。");
+        return;
+    }
+    statusLabel_->setText("已启动卸载向导：" + app.entryName);
+
+    const auto r2 = QMessageBox::question(
+        this, "清理残留",
+        "在向导中完成卸载后，回到本窗口点击「是」，即可清理该软件的残留项：\n"
+        "注册表卸载项、缓存/配置目录、开始菜单快捷方式、开机启动项。\n\n"
+        "个人文档、桌面、下载、图片等目录不受影响。");
+    if (r2 != QMessageBox::Yes) return;
+
+    const CleanReport report = uninstaller.purgeResidual(app);
+    QString msg = QString("残留清理完成：成功 %1 项").arg(report.success);
+    if (report.failed > 0) msg += QString("，失败 %1 项").arg(report.failed);
+    if (report.freedBytes > 0) msg += QString("，释放 %1").arg(fsutil::formatSize(report.freedBytes));
+
+    if (report.failed > 0) {
+        QMessageBox::warning(this, "清理残留", msg + "\n\n部分项目被占用或受保护，可稍后重试。");
+    } else {
+        QMessageBox::information(this, "清理残留", msg);
+    }
+    reload();
 }
 
 } // namespace dc

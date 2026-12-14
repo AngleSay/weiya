@@ -1,5 +1,6 @@
 #pragma once
 #include <QString>
+#include <QStringList>
 #include <QColor>
 #include <QDateTime>
 #include <cstdint>
@@ -84,6 +85,9 @@ struct ResultItem {
     QString  version;       // 软件版本号（已安装软件）
     QString  publisher;      // 软件发布者（已安装软件）
     QString  cachePath;     // 日志 / 缓存目录线索（已安装软件）
+    QString  uninstallCmd;   // 官方卸载命令（UninstallString / QuietUninstallString）
+    QString  regKey;         // 卸载注册表完整键路径（残留清理定位用）
+    QStringList residualDirs; // 卸载后可能残留的缓存 / 配置目录
     Advice   advice = Advice::Caution; // 建议级别
 };
 

@@ -15,6 +15,21 @@ namespace dc {
 void ProcessScanner::scan(QList<ResultItem>& out, ProgressCb cb)
 {
 #ifdef _WIN32
+    // 先遍历一遍快照统计进程总数，便于枚举过程中分步回调进度。
+    int total = 0;
+    {
+        HANDLE countSnap = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0);
+        if (countSnap != INVALID_HANDLE_VALUE) {
+            PROCESSENTRY32W e;
+            e.dwSize = sizeof(e);
+            if (Process32FirstW(countSnap, &e)) {
+                ++total;
+                while (Process32NextW(countSnap, &e)) ++total;
+            }
+            CloseHandle(countSnap);
+        }
+    }
+
     HANDLE snap = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0);
     if (snap == INVALID_HANDLE_VALUE) {
         if (cb) cb(100);
@@ -31,6 +46,7 @@ void ProcessScanner::scan(QList<ResultItem>& out, ProgressCb cb)
 
     // 先收集原始进程快照
     QList<ResultItem> raw;
+    int done = 0;
     do {
         const QString name = QString::fromWCharArray(pe.szExeFile);
         QString imagePath;
@@ -70,6 +86,8 @@ void ProcessScanner::scan(QList<ResultItem>& out, ProgressCb cb)
         item.description = mem <= 0 ? QString("%1（内存信息受限）").arg(name) : name;
         item.allPids     = QStringList{ QString::number(pe.th32ProcessID) };
         raw.push_back(item);
+        ++done;
+        if (cb && total > 0) cb(done * 100 / total);
     } while (Process32NextW(snap, &pe));
 
     CloseHandle(snap);

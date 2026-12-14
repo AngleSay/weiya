@@ -28,18 +28,21 @@ private slots:
     void onSearch(const QString& text);
     void openInstallDir();
     void copyPath();
+    void onUninstall();
 
 private:
     void buildUi();
     void fillTable(const QList<ResultItem>& items);
 
-    QList<ResultItem> items_;
+    QList<ResultItem> items_;       // 全量枚举结果
+    QList<ResultItem> shownItems_;   // 当前表格展示结果（行号对应）
     QStandardItemModel* model_ = nullptr;
 
     QLineEdit*   editSearch_ = nullptr;
     QPushButton* btnRefresh_ = nullptr;
     QPushButton* btnOpenDir_ = nullptr;
     QPushButton* btnCopyPath_ = nullptr;
+    QPushButton* btnUninstall_ = nullptr;
     QTableView*  table_      = nullptr;
     QLabel*      statusLabel_ = nullptr;
     QFutureWatcher<void>* watcher_ = nullptr;

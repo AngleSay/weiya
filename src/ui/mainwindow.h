@@ -18,6 +18,7 @@ class QTimer;
 class QListWidget;
 class QStackedWidget;
 class QFrame;
+class QFutureWatcher;
 
 namespace dc {
 
@@ -45,6 +46,7 @@ private slots:
     void onKillProcess();
     void onDisableStartup();
     void onGuardPoll();
+    void onRefreshProcess();
     void onNavChanged(int row);
 
 private:
@@ -76,9 +78,12 @@ private:
     QPushButton* btnSelectAllSub = nullptr;
     QPushButton* btnKill      = nullptr;
     QPushButton* btnDisable   = nullptr;
+    QPushButton* btnRefreshProc_ = nullptr;
     QCheckBox*   chkGuard     = nullptr;
     QTimer*      guardTimer    = nullptr;
     AnimatedProgressBar* progress    = nullptr;
+    AnimatedProgressBar* progressProc_ = nullptr;
+    QFutureWatcher<void>* watcherProc_ = nullptr;
     QLabel* statusLabel       = nullptr;
     QLabel* summaryLabel       = nullptr;
     QLabel* sysInfoLabel       = nullptr;

@@ -5,51 +5,113 @@
 #include <QFileInfo>
 #include <QSettings>
 #include <QSet>
+#include <QMap>
 #include <QDateTime>
 #include <QStringList>
+#include <QRegularExpression>
 #include <qglobal.h>
 
 namespace dc {
 
 namespace {
 
-// 在安装目录下查找常见的日志 / 缓存子目录，返回第一个存在的路径。
-QString guessCacheDir(const QString& installLocation, const QString& publisher, const QString& name)
+// 从发布者 / 软件名提取用于匹配 AppData 目录的小写关键词（长度 ≥ 3）。
+QStringList brandTokens(const QString& publisher, const QString& name)
 {
-    if (!installLocation.isEmpty()) {
-        static const QStringList rel = {
-            "logs", "log", "cache", "Cache", "logs\\crash", "Crashpad", "crashpad"
-        };
-        for (const QString& r : rel) {
-            const QString cand = installLocation + QDir::separator() + r;
-            if (QFileInfo::exists(cand)) return QDir::toNativeSeparators(cand);
+    QStringList tokens;
+    const auto push = [&](const QString& raw) {
+        QString s = raw.toLower();
+        // 去掉版本号、括号内容与常见公司后缀
+        s.remove(QRegularExpression("[\\(\\)\\[\\]]"));
+        const QStringList stop = {"s.r.o.", "inc.", "ltd.", "llc.", "corp.", "co.", "gmbh", "pty", "sa", "srl", "technologies", "software"};
+        for (const QString& w : stop) s.replace(w, " ");
+        const QStringList parts = s.split(QRegularExpression("\\s+"), Qt::SkipEmptyParts);
+        for (const QString& p : parts) {
+            if (p.length() >= 3 && !tokens.contains(p)) tokens << p;
+        }
+    };
+    if (!publisher.isEmpty()) push(publisher);
+    if (!name.isEmpty()) push(name);
+    return tokens;
+}
+
+// 已知品牌在用户目录下的常见缓存 / 配置子目录（相对 Local / Roaming / LocalLow）。
+QStringList knownDirs(const QStringList& tokens)
+{
+    static const QMap<QString, QStringList> map = {
+        {"jetbrains", {"JetBrains"}},
+        {"google",    {"Google"}},
+        {"microsoft", {"Microsoft"}},
+        {"mozilla",   {"Mozilla", "Firefox"}},
+        {"firefox",   {"Mozilla", "Firefox"}},
+        {"adobe",     {"Adobe"}},
+        {"python",    {"pip", "Python"}},
+        {"node",      {"npm", "npm-cache", "node"}},
+        {"npm",       {"npm", "npm-cache"}},
+        {"github",    {"GitHub"}},
+        {"docker",    {"Docker"}},
+        {"code",      {"Code"}},
+        {"vscode",    {"Code"}},
+        {"oracle",    {"Oracle"}},
+        {"java",      {".jscene", "Java"}},
+    };
+    QStringList out;
+    for (const QString& t : tokens) {
+        auto it = map.constFind(t);
+        if (it != map.constEnd()) {
+            for (const QString& d : it.value()) if (!out.contains(d)) out << d;
         }
     }
+    return out;
+}
 
-    // 退而在用户 AppData 下按发布者 / 软件名关键词匹配目录
+// 在安装目录下查找常见日志 / 缓存 / 配置子目录。
+QStringList installSubDirs(const QString& installLocation)
+{
+    QStringList out;
+    if (installLocation.isEmpty()) return out;
+    static const QStringList rel = {
+        "logs", "log", "cache", "Cache", "logs\\crash", "Crashpad", "crashpad",
+        "config", "conf", "data", "tmp", "CrashReports"
+    };
+    for (const QString& r : rel) {
+        const QString cand = installLocation + QDir::separator() + r;
+        if (QFileInfo::exists(cand)) out << QDir::toNativeSeparators(cand);
+    }
+    return out;
+}
+
+// 遍历用户 AppData 根目录，按品牌关键词匹配缓存 / 配置目录。
+QStringList matchUserDirs(const QStringList& tokens)
+{
+    QStringList out;
+    if (tokens.isEmpty()) return out;
     const QString home = QDir::homePath();
     const QStringList bases = {
-        home + "/AppData/Local", home + "/AppData/Roaming"
+        home + "/AppData/Local", home + "/AppData/Roaming", home + "/AppData/LocalLow"
     };
-    QStringList keys;
-    const QString pub = publisher;
-    if (!pub.isEmpty()) keys << pub;
-    if (!name.isEmpty()) keys << name;
+    const QStringList known = knownDirs(tokens);
 
     for (const QString& base : bases) {
         QDir dir(base);
         if (!dir.exists()) continue;
         const QFileInfoList entries = dir.entryInfoList(QDir::Dirs | QDir::NoDotAndDotDot);
         for (const QFileInfo& fi : entries) {
-            const QString leaf = fi.fileName().toLower();
-            for (const QString& k : keys) {
-                if (k.length() >= 3 && leaf.contains(k.toLower())) {
-                    return QDir::toNativeSeparators(fi.absoluteFilePath());
+            const QString leaf = fi.fileName();
+            const QString leafLow = leaf.toLower();
+            bool hit = false;
+            for (const QString& k : known) {
+                if (leafLow == k.toLower()) { hit = true; break; }
+            }
+            if (!hit) {
+                for (const QString& k : tokens) {
+                    if (leafLow.contains(k)) { hit = true; break; }
                 }
             }
+            if (hit) out << QDir::toNativeSeparators(fi.absoluteFilePath());
         }
     }
-    return {};
+    return out;
 }
 
 QDateTime parseInstallDate(const QString& yyyymmdd)
@@ -85,13 +147,20 @@ void InstalledAppScanner::scan(QList<ResultItem>& out, ProgressCb cb)
 
     QSet<QString> seen;
     int count = 0;
+    int total = 0;
 
+    // 先统计子键总数，便于回调进度。
+    for (const QString& root : uninstallRoots) {
+        QSettings reg(root, QSettings::NativeFormat);
+        total += reg.childGroups().size();
+    }
+
+    int done = 0;
     for (const QString& root : uninstallRoots) {
         QSettings reg(root, QSettings::NativeFormat);
         const QStringList subKeys = reg.childGroups();
         for (const QString& sub : subKeys) {
             if (count >= topN_) break;
-            if (!isEnabled(SubCategory::InstalledApp)) break;
 
             QSettings app(root + "\\" + sub, QSettings::NativeFormat);
             const QString name = app.value("DisplayName").toString().trimmed();
@@ -108,6 +177,16 @@ void InstalledAppScanner::scan(QList<ResultItem>& out, ProgressCb cb)
             if (seen.contains(dedup)) continue;
             seen.insert(dedup);
 
+            // 卸载命令：优先静默卸载串，退回普通卸载串。
+            QString uninstallCmd = app.value("QuietUninstallString").toString().trimmed();
+            if (uninstallCmd.isEmpty()) uninstallCmd = app.value("UninstallString").toString().trimmed();
+
+            const QStringList tokens = brandTokens(publisher, name);
+            QStringList residual = matchUserDirs(tokens);
+            const QStringList installDirs = installSubDirs(location);
+            residual << installDirs;
+            residual.removeDuplicates();
+
             ResultItem item;
             item.category    = Category::InstalledApp;
             item.subCategory = SubCategory::InstalledApp;
@@ -115,7 +194,10 @@ void InstalledAppScanner::scan(QList<ResultItem>& out, ProgressCb cb)
             item.path        = location;
             item.version     = displayVersion;
             item.publisher   = publisher;
-            item.cachePath   = guessCacheDir(location, publisher, name);
+            item.cachePath   = residual.join("; ");
+            item.uninstallCmd = uninstallCmd;
+            item.regKey      = root + "\\" + sub;
+            item.residualDirs = residual;
             item.drive       = fsutil::driveOf(item.path);
             item.lastUsed    = parseInstallDate(installDate);
             item.description = name;
@@ -130,6 +212,9 @@ void InstalledAppScanner::scan(QList<ResultItem>& out, ProgressCb cb)
             }
             out.push_back(item);
             ++count;
+
+            ++done;
+            if (cb && total > 0) cb(done * 100 / total);
         }
     }
 #else

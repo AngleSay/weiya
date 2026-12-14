@@ -199,6 +199,7 @@ void MainWindow::buildUi()
     connect(btnClean, &QPushButton::clicked, this, &MainWindow::onClean);
     connect(btnKill, &QPushButton::clicked, this, &MainWindow::onKillProcess);
     connect(btnDisable, &QPushButton::clicked, this, &MainWindow::onDisableStartup);
+    connect(btnRefreshProc_, &QPushButton::clicked, this, &MainWindow::onRefreshProcess);
     connect(btnSelectAll, &QPushButton::clicked, this, [this] { onSelectAll(0); });
     connect(btnSelectAllSub, &QPushButton::clicked, this, [this] { onSelectAllSub(0); });
     connect(chkGuard, &QCheckBox::toggled, this, [this](bool on) {
@@ -356,15 +357,24 @@ QWidget* MainWindow::buildProcessPage()
 
     btnKill    = new QPushButton("结束进程", this);
     btnDisable = new QPushButton("禁用启动项", this);
+    btnRefreshProc_ = new QPushButton("刷新进程", this);
+    btnRefreshProc_->setObjectName("primary");
     chkGuard   = new QCheckBox("实时防护（自动结束可禁用候选）", this);
     btnKill->setEnabled(false);
     btnDisable->setEnabled(false);
 
     toolRow->addWidget(btnKill);
     toolRow->addWidget(btnDisable);
+    toolRow->addWidget(btnRefreshProc_);
     toolRow->addStretch(1);
     toolRow->addWidget(chkGuard);
     layout->addWidget(toolCard);
+
+    progressProc_ = new AnimatedProgressBar(this);
+    progressProc_->setRange(0, 100);
+    progressProc_->setTextVisible(true);
+    progressProc_->hide();
+    layout->addWidget(progressProc_);
 
     modelProc_ = new ResultModel(this);
     tableProc_ = new QTableView(this);
@@ -675,6 +685,42 @@ void MainWindow::onGuardPoll()
             appendLog(QString("防护：已结束 %1（PID %2）").arg(it.description).arg(it.pid));
         }
     }
+}
+
+void MainWindow::onRefreshProcess()
+{
+    if (watcherProc_ && watcherProc_->isRunning()) return;
+
+    btnRefreshProc_->setEnabled(false);
+    btnKill->setEnabled(false);
+    btnDisable->setEnabled(false);
+    progressProc_->show();
+    progressProc_->setValue(0);
+
+    watcherProc_ = new QFutureWatcher<void>(this);
+    connect(watcherProc_, &QFutureWatcher<void>::finished, this, [this] {
+        btnRefreshProc_->setEnabled(true);
+        btnKill->setEnabled(true);
+        btnDisable->setEnabled(true);
+        progressProc_->setValue(100);
+        watcherProc_->deleteLater();
+        watcherProc_ = nullptr;
+    });
+
+    QFuture<void> future = QtConcurrent::run([this] {
+        ProcessScanner scanner;
+        QList<ResultItem> procs;
+        scanner.scan(procs, [this](int value) {
+            // 扫描在后台线程，进度条须回到 UI 线程更新。
+            QMetaObject::invokeMethod(this, [this, value] {
+                if (progressProc_) progressProc_->setValue(value);
+            });
+        });
+        QMetaObject::invokeMethod(this, [this, procs] {
+            modelProc_->setItems(procs);
+        });
+    });
+    watcherProc_->setFuture(future);
 }
 
 void MainWindow::onSelectAll(int)
