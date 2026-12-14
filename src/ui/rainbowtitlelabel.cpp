@@ -70,7 +70,7 @@ void RainbowTitleLabel::paintEvent(QPaintEvent* ev)
     const qint64 offset = (static_cast<qreal>(phase_) / 256.0) * total;
     QLinearGradient grad(offset, 0, offset + w, 0);
     for (int i = 0; i < 7; ++i) {
-        grad.setStop(static_cast<qreal>(i) / 6.0, kRainbow[i]);
+        grad.setColorAt(static_cast<qreal>(i) / 6.0, kRainbow[i]);
     }
     p.setPen(QPen(grad, 1));
     p.drawText(tx, ty, text);
