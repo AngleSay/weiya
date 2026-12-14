@@ -47,6 +47,7 @@ QWidget {
     font-family: "Microsoft YaHei", "PingFang SC", "Segoe UI", sans-serif;
     font-size: 13px;
 }
+QLabel { background: transparent; }
 
 /* ============ 卡片：白底 + 柔和投影（阴影由 GraphicsEffect 挂载） ============ */
 QFrame#card {

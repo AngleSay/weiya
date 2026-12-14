@@ -318,6 +318,7 @@ QWidget* MainWindow::buildCleanPage()
     progress = new AnimatedProgressBar(this);
     progress->setRange(0, 100);
     progress->setTextVisible(true);
+    progress->hide();
     layout->addWidget(progress);
 
     // 底部状态 + 汇总
@@ -462,6 +463,7 @@ void MainWindow::onScan()
     btnClean->setEnabled(false);
     btnKill->setEnabled(false);
     btnDisable->setEnabled(false);
+    progress->show();
     progress->setValue(0);
     statusLabel->setText("正在扫描…");
 
