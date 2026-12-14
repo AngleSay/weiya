@@ -69,7 +69,7 @@ target_link_libraries(WeiYa PRIVATE Qt6::Widgets Qt6::Concurrent Qt6::Svg)
 
 # Windows 专属库：进程内存信息、快捷方式解析、COM、文件版本信息、COM GUID
 if(WIN32)
-    target_link_libraries(WeiYa PRIVATE psapi Shell32 Ole32 version uuid)
+    target_link_libraries(WeiYa PRIVATE psapi Shell32 Ole32 version uuid taskschd)
 endif()
 
 # Windows 下构建为 GUI 子系统（不弹出控制台黑窗）
