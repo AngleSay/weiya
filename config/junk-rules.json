@@ -1,5 +1,17 @@
 {
-  "comment": "weiya 外置清理规则。可在不改代码的前提下增删扫描目标；路径支持 %VAR% 环境变量。sub 取值与程序内 SubCategory 对应。内置默认规则在文件缺失或解析失败时兜底生效。",
+  "comment": "WeiYa 外置清理规则。可在不改代码的前提下增删扫描目标；路径支持 %VAR% 环境变量。sub 取值与程序内 SubCategory 对应。内置默认规则在文件缺失或解析失败时兜底生效。thresholds 节可调整扫描阈值，缺项使用程序默认值。",
+  "thresholds": {
+    "comment": "扫描阈值（可选）：非法值或缺项回退程序默认",
+    "largeFileMinMB": 200,
+    "largeFileTopN": 100,
+    "duplicateMinMB": 1,
+    "idleActiveDays": 30,
+    "idleLowDays": 90,
+    "idleOldDays": 180,
+    "idleMinMB": 10,
+    "idleTopN": 200,
+    "installedAppTopN": 300
+  },
   "targets": [
     {
       "path": "%WINDIR%\\SoftwareDistribution\\Download",

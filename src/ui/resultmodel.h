@@ -16,7 +16,7 @@ struct PieSlice {
 class ResultModel : public QAbstractTableModel {
     Q_OBJECT
 public:
-    enum Column { Check = 0, Pid = 1, Category = 2, Size = 3, LastUsed = 4, Advice = 5, Path = 6, Desc = 7 };
+    enum Column { Check = 0, Name = 1, Pid = 2, Category = 3, Size = 4, LastUsed = 5, Advice = 6, Path = 7, Desc = 8 };
 
     explicit ResultModel(QObject* parent = nullptr);
 

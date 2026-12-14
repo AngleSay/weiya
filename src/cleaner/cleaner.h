@@ -20,6 +20,10 @@ public:
     // 结束指定 PID 进程；成功返回 true（Windows 专属）
     bool killProcess(quint64 pid);
 
+    // 结束指定 PID 及其整棵子进程树（先结束子孙再结束本体）；
+    // 非 Windows 平台退化为单进程结束
+    bool killProcessTree(quint64 pid);
+
     // 禁用勾选的启动项：注册表项移除值，启动文件夹项移入备份目录
     CleanReport disableStartups(const QList<ResultItem>& items);
 };

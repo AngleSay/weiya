@@ -79,8 +79,8 @@ QPushButton#primary:hover  {
 }
 QPushButton#primary:pressed { background-color: %2; }
 QPushButton#primary:disabled {
-    background-color: #BFDCEF;
-    border-color: #BFDCEF;
+    background-color: #C9DCEA;
+    border-color: #C9DCEA;
     color: #FFFFFF;
 }
 
@@ -162,13 +162,13 @@ QTableView {
     selection-color: #1C2E3F;
     alternate-background-color: #F7FAFD;
 }
-QTableView::item { padding: 9px 10px; }
+QTableView::item { padding: 8px 12px; }
 QHeaderView::section {
     background-color: #F4F8FC;
     color: #6B7D90;
     border: none;
     border-bottom: 1px solid #E6EFF6;
-    padding: 10px;
+    padding: 9px 12px;
     font-weight: 600;
 }
 
@@ -211,39 +211,51 @@ QWidget#sidePanel {
 }
 QLabel#sideBrand {
     color: #FFFFFF;
-    font-size: 19px;
+    font-size: 20px;
     font-weight: 700;
-    padding: 22px 18px 16px 18px;
-    border-bottom: 1px solid rgba(255, 255, 255, 0.18);
+    padding: 24px 20px 2px 20px;
+}
+QLabel#sideCaption {
+    color: rgba(255, 255, 255, 0.68);
+    font-size: 11px;
+    padding: 0 20px 14px 20px;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.16);
+}
+QLabel#sideFooter {
+    color: rgba(255, 255, 255, 0.55);
+    font-size: 11px;
+    padding: 10px 20px;
+    border-top: 1px solid rgba(255, 255, 255, 0.14);
 }
 QListWidget#sideBar {
     background-color: transparent;
     border: none;
-    padding: 12px 10px;
+    padding: 10px 8px;
     outline: none;
 }
 QListWidget#sideBar::item {
-    color: #DCEBFA;
-    padding: 12px 16px;
+    color: rgba(255, 255, 255, 0.82);
+    padding: 10px 14px;
     border-radius: 10px;
-    margin: 5px 4px;
-    font-size: 14px;
+    margin: 3px 6px;
+    font-size: 13px;
     border: none;
 }
 QListWidget#sideBar::item:hover {
-    background-color: rgba(255, 255, 255, 0.12);
+    background-color: rgba(255, 255, 255, 0.10);
     color: #FFFFFF;
 }
 QListWidget#sideBar::item:selected {
-    background-color: #FFFFFF;
-    color: %1;
+    background-color: rgba(255, 255, 255, 0.18);
+    color: #FFFFFF;
     font-weight: 600;
 }
 
-/* ============ 无边框标题栏 ============ */
+/* ============ 无边框标题栏（品牌移至侧栏，仅保留窗口控制） ============ */
 QFrame#titleBar {
     background-color: transparent;
     border: none;
+    border-bottom: 1px solid #E2ECF4;
     min-height: 40px;
     max-height: 40px;
 }
@@ -266,6 +278,19 @@ QPushButton#titleClose:hover { background-color: #F2555A; color: #FFFFFF; }
 /* 内置菜单栏不使用：透明无边框 */
 QMenuBar { background: transparent; border: none; }
 QMenuBar::item { background: transparent; color: #1C2E3F; }
+
+/* ============ 空态引导与状态栏 ============ */
+QWidget#emptyState { background: transparent; }
+QLabel#emptyTitle {
+    font-size: 15px;
+    font-weight: 600;
+    color: #1C2E3F;
+}
+QFrame#statusCard {
+    background-color: #FFFFFF;
+    border: 1px solid #E2ECF4;
+    border-radius: 12px;
+}
 )").arg(primary, dark)
         .replace("%background%", backgroundRule);
 }

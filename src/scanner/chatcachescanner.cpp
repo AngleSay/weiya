@@ -31,15 +31,19 @@ const QStringList cacheRelDirs = {
 };
 
 void addAccountCaches(const QString& root, const QString& appName,
+                      const QStringList& extraRelDirs,
                       QList<ResultItem>& out)
 {
     QDir d(root);
     if (!d.exists()) return;
 
+    QStringList relDirs = cacheRelDirs;
+    relDirs << extraRelDirs;
+
     const QFileInfoList accounts =
         d.entryInfoList(QDir::Dirs | QDir::NoDotAndDotDot);
     for (const QFileInfo& acc : accounts) {
-        for (const QString& rel : cacheRelDirs) {
+        for (const QString& rel : relDirs) {
             const QString p = acc.absoluteFilePath() + "\\" + rel;
             if (!QFileInfo::exists(p)) continue;
 
@@ -65,9 +69,24 @@ void ChatCacheScanner::scan(QList<ResultItem>& out, ProgressCb cb)
 #ifdef _WIN32
     const QString home = env("USERPROFILE");
 
-    addAccountCaches(home + "\\Documents\\WeChat Files",   "微信", out);
-    addAccountCaches(home + "\\Documents\\xwechat_files", "微信", out);
-    addAccountCaches(home + "\\Documents\\Tencent Files",  "QQ",   out);
+    addAccountCaches(home + "\\Documents\\WeChat Files",   "微信",     {}, out);
+    addAccountCaches(home + "\\Documents\\xwechat_files", "微信",     {}, out);
+    addAccountCaches(home + "\\Documents\\Tencent Files",  "QQ",       {}, out);
+    addAccountCaches(home + "\\Documents\\WXWork",         "企业微信", {}, out);
+
+    // 企业微信：Global 缓存位于 WXWork 根目录而非账号子目录
+    const QString wxGlobalCache = home + "\\Documents\\WXWork\\Global\\Cache";
+    if (QFileInfo::exists(wxGlobalCache)) {
+        ResultItem item;
+        item.category    = Category::JunkFile;
+        item.subCategory = SubCategory::ChatCache;
+        item.path        = wxGlobalCache;
+        item.isDirectory = true;
+        item.sizeBytes   = fsutil::directorySize(wxGlobalCache);
+        item.drive       = fsutil::driveOf(wxGlobalCache);
+        item.description = "企业微信 聊天缓存（不含聊天记录）";
+        out.push_back(item);
+    }
 #else
     Q_UNUSED(out);
 #endif

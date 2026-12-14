@@ -50,13 +50,25 @@ void DuplicateFileScanner::scan(QList<ResultItem>& out, ProgressCb cb)
     }
     if (cb) cb(30);
 
-    // 2) 对同大小组计算哈希，再按哈希聚合
-    QHash<QString, QVector<FileEntry>> byHash;
+    // 2) 同大小组先算头部哈希（64KB）预筛，头部不同必然不重复，
+    //    仅剩的候选再做全量 SHA-256，避免大文件整盘读两遍。
+    constexpr qint64 kHeadBytes = 64 * 1024;
+    QHash<QString, QVector<FileEntry>> byHead;
     for (auto it = bySize.begin(); it != bySize.end(); ++it) {
         if (it.value().size() < 2) continue;
         for (const FileEntry& e : it.value()) {
+            const QString h = hash::fileSha256Head(e.path, kHeadBytes);
+            if (!h.isEmpty()) byHead[QString::number(e.size) + "|" + h].push_back(e);
+        }
+    }
+    if (cb) cb(60);
+
+    QHash<QString, QVector<FileEntry>> byHash;
+    for (auto it = byHead.begin(); it != byHead.end(); ++it) {
+        if (it.value().size() < 2) continue;
+        for (const FileEntry& e : it.value()) {
             QString h = hash::fileSha256(e.path);
-            if (!h.isEmpty()) byHash[h].push_back(e);
+            if (!h.isEmpty()) byHash[QString::number(e.size) + "|" + h].push_back(e);
         }
     }
     if (cb) cb(80);

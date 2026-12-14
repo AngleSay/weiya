@@ -130,17 +130,31 @@ QList<IndexEntry> FileIndex::search(const IndexQuery& q, int maxResults) const
         out.push_back(e);
     }
 
-    std::sort(out.begin(), out.end(), [&q](const IndexEntry& a, const IndexEntry& b) {
-        bool less = false;
+    // 排序比较：相等返回 false（严格弱序），升/降序只在不等时取方向
+    const auto cmp = [&q](const IndexEntry& a, const IndexEntry& b) {
+        int c = 0;
         switch (q.sortBy) {
-            case SortBy::Name:     less = QString::compare(a.name, b.name, Qt::CaseInsensitive) < 0; break;
-            case SortBy::Size:     less = a.sizeBytes < b.sizeBytes; break;
-            case SortBy::Modified: less = a.modifiedMs < b.modifiedMs; break;
+            case SortBy::Name:
+                c = QString::compare(a.name, b.name, Qt::CaseInsensitive);
+                break;
+            case SortBy::Size:
+                c = a.sizeBytes < b.sizeBytes ? -1 : (a.sizeBytes > b.sizeBytes ? 1 : 0);
+                break;
+            case SortBy::Modified:
+                c = a.modifiedMs < b.modifiedMs ? -1 : (a.modifiedMs > b.modifiedMs ? 1 : 0);
+                break;
         }
-        return q.sortAsc ? less : !less;
-    });
+        if (c == 0) return false;
+        return q.sortAsc ? c < 0 : c > 0;
+    };
 
-    if (maxResults > 0 && out.size() > maxResults) out = out.mid(0, maxResults);
+    // 命中数超过截断上限时只做部分排序，避免对全量结果做无谓的完整排序
+    if (maxResults > 0 && out.size() > maxResults) {
+        std::partial_sort(out.begin(), out.begin() + maxResults, out.end(), cmp);
+        out.erase(out.begin() + maxResults, out.end());
+    } else {
+        std::sort(out.begin(), out.end(), cmp);
+    }
     return out;
 }
 

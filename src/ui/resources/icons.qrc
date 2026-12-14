@@ -1,5 +1,12 @@
 <RCC>
     <qresource prefix="/">
         <file>icons/check.svg</file>
+        <file>icons/clean.svg</file>
+        <file>icons/process.svg</file>
+        <file>icons/app.svg</file>
+        <file>icons/search.svg</file>
+        <file>icons/profile.svg</file>
+        <file>icons/settings.svg</file>
+        <file>icons/theme.svg</file>
     </qresource>
 </RCC>

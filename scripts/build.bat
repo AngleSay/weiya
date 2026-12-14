@@ -1,6 +1,6 @@
 @echo off
 REM ============================================================
-REM  weiya one-click build script (Windows)
+REM  WeiYa one-click build script (Windows)
 REM
 REM  Usage:
 REM    scripts\build.bat              Auto-detect VS / MinGW
@@ -43,11 +43,11 @@ if /i "%MODE%"=="auto" (
 if /i "%MODE%"=="vs" (
     set "GEN=Visual Studio 17 2022"
     set "ARCH=-A x64"
-    set "EXE=build\Release\weiya.exe"
+    set "EXE=build\Release\WeiYa.exe"
 ) else if /i "%MODE%"=="mingw" (
     set "GEN=MinGW Makefiles"
     set "ARCH="
-    set "EXE=build\weiya.exe"
+    set "EXE=build\WeiYa.exe"
 ) else (
     echo [ERROR] Unknown mode: %MODE% (use vs ^| mingw ^| auto).
     goto :fail
@@ -85,16 +85,16 @@ if errorlevel 1 (
     exit /b 0
 )
 
-if exist dist\weiya rmdir /s /q dist\weiya
-mkdir dist\weiya
-copy /y "!EXE!" dist\weiya\ >nul
-mkdir dist\weiya\config
-copy /y config\junk-rules.json dist\weiya\config\ >nul
-windeployqt --release --no-translations "dist\weiya\weiya.exe"
+if exist dist\WeiYa rmdir /s /q dist\WeiYa
+mkdir dist\WeiYa
+copy /y "!EXE!" dist\WeiYa\ >nul
+mkdir dist\WeiYa\config
+copy /y config\junk-rules.json dist\WeiYa\config\ >nul
+windeployqt --release --no-translations "dist\WeiYa\WeiYa.exe"
 if errorlevel 1 goto :fail
 
 echo.
-echo [DONE] Portable build output: dist\weiya\
+echo [DONE] Portable build output: dist\WeiYa\
 endlocal
 exit /b 0
 

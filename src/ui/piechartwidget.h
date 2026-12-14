@@ -13,12 +13,16 @@ public:
 
     void setSlices(const QList<PieSlice>& slices, qint64 totalSize);
 
+    // 中心总量数字使用主题色（由外观设置注入）
+    void setAccentColor(const QColor& color);
+
 protected:
     void paintEvent(QPaintEvent* event) override;
 
 private:
     QList<PieSlice> slices_;
     qint64 total_ = 0;
+    QColor accent_ = QColor("#1296DB");
 };
 
 } // namespace dc

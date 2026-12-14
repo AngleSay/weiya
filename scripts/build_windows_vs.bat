@@ -18,8 +18,8 @@ cmake --build build --config Release
 if errorlevel 1 goto :error
 
 echo.
-echo 构建完成，产物： build\Release\weiya.exe
-echo 打包依赖： windeployqt --release build\Release\weiya.exe
+echo 构建完成，产物： build\Release\WeiYa.exe
+echo 打包依赖： windeployqt --release build\Release\WeiYa.exe
 endlocal
 exit /b 0
 

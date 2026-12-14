@@ -4,9 +4,15 @@
 #include <QFileInfo>
 #include <QFileInfoList>
 #include <QDirIterator>
+#include <QRegularExpression>
 
 #ifdef _WIN32
+#ifndef _WIN32_DCOM
+#define _WIN32_DCOM
+#endif
 #include <windows.h>
+#include <shlobj.h>
+#include <shobjidl.h>
 #endif
 
 namespace dc::fsutil {
@@ -59,6 +65,39 @@ bool removeFile(const QString& path)
     return QFile::remove(path);
 }
 
+bool moveToRecycleBin(const QString& path)
+{
+#ifdef _WIN32
+    const QString abs = QFileInfo(path).absoluteFilePath();
+    IShellItem* item = nullptr;
+    if (FAILED(SHCreateItemFromParsingName(
+            reinterpret_cast<LPCWSTR>(abs.utf16()), nullptr,
+            IID_IShellItem, reinterpret_cast<void**>(&item))) || !item) {
+        return false;
+    }
+    IFileOperation* op = nullptr;
+    HRESULT hr = CoCreateInstance(CLSID_FileOperation, nullptr, CLSCTX_ALL,
+                                  IID_IFileOperation, reinterpret_cast<void**>(&op));
+    if (FAILED(hr) || !op) {
+        item->Release();
+        return false;
+    }
+    // FOF_ALLOWUNDO：移入回收站保留撤销机会；静默执行不弹系统确认框
+    op->SetOperationFlags(FOF_ALLOWUNDO | FOF_NOCONFIRMATION | FOF_SILENT |
+                          FOF_NOERRORUI | FOFX_ADDUNDORECORD);
+    hr = op->DeleteItem(item, nullptr);
+    item->Release();
+    if (SUCCEEDED(hr)) hr = op->PerformOperations();
+    BOOL aborted = FALSE;
+    op->GetAnyOperationsAborted(&aborted);
+    op->Release();
+    return SUCCEEDED(hr) && aborted == FALSE;
+#else
+    Q_UNUSED(path);
+    return false;
+#endif
+}
+
 bool existsReadable(const QString& path)
 {
     QFileInfo fi(path);
@@ -98,18 +137,37 @@ bool isSystemProtectedDir(const QString& path)
 {
 #ifdef _WIN32
     const QString p = QDir::toNativeSeparators(QFileInfo(path).absoluteFilePath()).toUpper();
-    static const QStringList protectedPrefix = {
-        "C:\\WINDOWS",
-        "C:\\PROGRAM FILES",
-        "C:\\PROGRAM FILES (X86)",
-        "C:\\PROGRAMDATA",
-        "C:\\$RECYCLE.BIN",
-        "C:\\SYSTEM VOLUME INFORMATION",
-    };
-    for (const QString& pre : protectedPrefix) {
+
+    // 系统关键目录按本机实际位置解析（系统盘、Program Files、ProgramData 未必在 C:）
+    static const QStringList sysPrefixes = [] {
+        QStringList out;
+        WCHAR buf[MAX_PATH];
+        if (GetWindowsDirectoryW(buf, _countof(buf))) {
+            out << QString::fromWCharArray(buf).toUpper();
+        }
+        static const KNOWNFOLDERID kIds[] = {
+            FOLDERID_ProgramFiles, FOLDERID_ProgramFilesX86, FOLDERID_ProgramData,
+        };
+        for (const KNOWNFOLDERID& id : kIds) {
+            PWSTR pw = nullptr;
+            if (SUCCEEDED(SHGetKnownFolderPath(id, 0, nullptr, &pw)) && pw) {
+                out << QString::fromWCharArray(pw).toUpper();
+                CoTaskMemFree(pw);
+            }
+        }
+        return out;
+    }();
+    for (const QString& pre : sysPrefixes) {
         if (p == pre || p.startsWith(pre + QDir::separator())) return true;
     }
+
+    // 任意卷根下的系统元数据目录：回收站索引、系统卷信息
+    static const QRegularExpression volMeta(
+        "^[A-Z]:\\\\(\\$RECYCLE\\.BIN|SYSTEM VOLUME INFORMATION)(\\\\|$)",
+        QRegularExpression::CaseInsensitiveOption);
+    if (volMeta.match(p).hasMatch()) return true;
 #endif
+    Q_UNUSED(path);
     return false;
 }
 

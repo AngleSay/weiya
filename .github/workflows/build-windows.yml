@@ -11,7 +11,7 @@ on:
   workflow_dispatch:
 
 env:
-  APP_NAME: weiya
+  APP_NAME: WeiYa
   QT_VERSION: "6.8.3"
 
 jobs:

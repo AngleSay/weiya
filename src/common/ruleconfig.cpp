@@ -91,4 +91,42 @@ QList<JunkTarget> loadExternalJunkTargets()
     return targets;
 }
 
+ScanThresholds loadScanThresholds()
+{
+    ScanThresholds th;
+    const QString configPath =
+        QCoreApplication::applicationDirPath() + "/config/junk-rules.json";
+    QFile file(configPath);
+    if (!file.open(QIODevice::ReadOnly)) return th;
+
+    QJsonParseError err{};
+    const QJsonDocument doc = QJsonDocument::fromJson(file.readAll(), &err);
+    file.close();
+    if (err.error != QJsonParseError::NoError || !doc.isObject()) return th;
+
+    const QJsonObject o = doc.object().value("thresholds").toObject();
+    if (o.isEmpty()) return th;
+
+    // 逐项覆盖：类型不符或非法值（≤0）保留默认
+    const qint64 largeMin = o.value("largeFileMinMB").toDouble(-1);
+    if (largeMin > 0) th.largeFileMinMB = largeMin;
+    const int largeTopN = o.value("largeFileTopN").toInt(-1);
+    if (largeTopN > 0) th.largeFileTopN = largeTopN;
+    const qint64 dupMin = o.value("duplicateMinMB").toDouble(-1);
+    if (dupMin > 0) th.duplicateMinMB = dupMin;
+    const int idleActive = o.value("idleActiveDays").toInt(-1);
+    if (idleActive > 0) th.idleActiveDays = idleActive;
+    const int idleLow = o.value("idleLowDays").toInt(-1);
+    if (idleLow > 0) th.idleLowDays = idleLow;
+    const int idleOld = o.value("idleOldDays").toInt(-1);
+    if (idleOld > 0) th.idleOldDays = idleOld;
+    const qint64 idleMin = o.value("idleMinMB").toDouble(-1);
+    if (idleMin > 0) th.idleMinMB = idleMin;
+    const int idleTop = o.value("idleTopN").toInt(-1);
+    if (idleTop > 0) th.idleTopN = idleTop;
+    const int appTopN = o.value("installedAppTopN").toInt(-1);
+    if (appTopN > 0) th.installedAppTopN = appTopN;
+    return th;
+}
+
 } // namespace dc::rules

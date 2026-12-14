@@ -32,6 +32,7 @@ enum class SubCategory {
     RecycleBin,      // 回收站
     BrowserChrome,   // Chrome 缓存
     BrowserEdge,     // Edge 缓存
+    BrowserFirefox,  // Firefox 缓存
     UpdateCache,     // Windows Update 下载缓存
     DevCache,        // 开发工具缓存（npm/pip/gradle/maven 等）
     BrokenShortcut,  // 失效快捷方式
@@ -51,6 +52,8 @@ enum class SubCategory {
     ProcUser,        // 普通用户进程
     StartupReg,      // 注册表开机启动项
     StartupFolder,   // 启动文件夹项
+    StartupTask,     // 计划任务自启项
+    StartupService,  // 系统服务自启项
     ProfileBookmark, // 浏览器书签
     ProfilePassword, // 保存密码库
     ProfileCookie,   // Cookie
@@ -85,7 +88,8 @@ struct ResultItem {
     QString  version;       // 软件版本号（已安装软件）
     QString  publisher;      // 软件发布者（已安装软件）
     QString  cachePath;     // 日志 / 缓存目录线索（已安装软件）
-    QString  uninstallCmd;   // 官方卸载命令（UninstallString / QuietUninstallString）
+    QString  uninstallCmd;   // 官方卸载命令（UninstallString）
+    QString  quietUninstallCmd; // 静默卸载命令（QuietUninstallString，可空）
     QString  regKey;         // 卸载注册表完整键路径（残留清理定位用）
     QStringList residualDirs; // 卸载后可能残留的缓存 / 配置目录
     Advice   advice = Advice::Caution; // 建议级别

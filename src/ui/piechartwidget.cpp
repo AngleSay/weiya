@@ -20,6 +20,12 @@ void PieChartWidget::setSlices(const QList<PieSlice>& slices, qint64 totalSize)
     update();
 }
 
+void PieChartWidget::setAccentColor(const QColor& color)
+{
+    accent_ = color;
+    update();
+}
+
 void PieChartWidget::paintEvent(QPaintEvent*)
 {
     QPainter painter(this);
@@ -30,11 +36,20 @@ void PieChartWidget::paintEvent(QPaintEvent*)
         [](const PieSlice& s) { return s.sizeBytes == 0; });
 
     if (slices_.isEmpty() || (total_ <= 0 && !hasZero)) {
-        painter.setPen(QColor("#9E9E9E"));
-        QFont f = painter.font();
-        f.setPointSize(11);
-        painter.setFont(f);
-        painter.drawText(r, Qt::AlignCenter, "扫描后在此显示各类占用分布");
+        // 双层空态：主标题 + 引导说明
+        painter.setPen(QColor("#9AA9B8"));
+        QFont title = painter.font();
+        title.setPointSize(13);
+        title.setBold(true);
+        painter.setFont(title);
+        painter.drawText(QRectF(r).translated(0, -12), Qt::AlignCenter, "暂无数据");
+        painter.setPen(QColor("#B7C3CE"));
+        QFont hint = painter.font();
+        hint.setPointSize(9);
+        hint.setBold(false);
+        painter.setFont(hint);
+        painter.drawText(QRectF(r).translated(0, 12), Qt::AlignCenter,
+                         "完成扫描后在此展示占用分布");
         return;
     }
 
@@ -65,19 +80,19 @@ void PieChartWidget::paintEvent(QPaintEvent*)
     painter.setPen(Qt::NoPen);
     painter.drawEllipse(center, innerRadius, innerRadius);
 
-    painter.setPen(QColor("#333333"));
+    painter.setPen(accent_);
     QFont big = painter.font();
-    big.setPointSize(12);
+    big.setPointSize(20);
     big.setBold(true);
     painter.setFont(big);
-    painter.drawText(QRectF(center.x() - innerRadius, center.y() - 16,
-                            innerRadius * 2, 20), Qt::AlignCenter,
+    painter.drawText(QRectF(center.x() - innerRadius, center.y() - 26,
+                            innerRadius * 2, 28), Qt::AlignCenter,
                      fsutil::formatSize(total_));
     QFont small = painter.font();
-    small.setPointSize(8);
+    small.setPointSize(9);
     small.setBold(false);
     painter.setFont(small);
-    painter.setPen(QColor("#888888"));
+    painter.setPen(QColor("#8496A9"));
     painter.drawText(QRectF(center.x() - innerRadius, center.y() + 4,
                             innerRadius * 2, 16), Qt::AlignCenter,
                      "可清理总量");
@@ -85,13 +100,13 @@ void PieChartWidget::paintEvent(QPaintEvent*)
     // ---- 图例：饼图下方纵向排列，左对齐 ----
     const int legendX = r.left() + 16;
     const int legendW = r.width() - 32;
-    const int rowH = 22;
-    int legendY = pieRect.bottom() + 14;
+    const int rowH = 24;
+    int legendY = pieRect.bottom() + 16;
 
     auto drawRow = [&](const PieSlice& s, bool isZero) {
         painter.setBrush(isZero ? QColor("#BDBDBD") : s.color);
         painter.setPen(Qt::NoPen);
-        painter.drawRect(legendX, legendY + 5, 12, 12);
+        painter.drawRoundedRect(legendX, legendY + 6, 12, 12, 3, 3);
 
         QString text;
         if (isZero) {

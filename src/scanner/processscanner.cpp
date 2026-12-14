@@ -12,6 +12,43 @@
 
 namespace dc {
 
+#ifdef _WIN32
+namespace {
+
+// 读取文件版本信息中的公司名称（CompanyName），取不到返回空串
+QString companyNameOf(const QString& imagePath)
+{
+    if (imagePath.isEmpty()) return {};
+    const DWORD size = GetFileVersionInfoSizeW(
+        reinterpret_cast<LPCWSTR>(imagePath.utf16()), nullptr);
+    if (size == 0) return {};
+    QByteArray buf(static_cast<int>(size), 0);
+    if (!GetFileVersionInfoW(reinterpret_cast<LPCWSTR>(imagePath.utf16()),
+                             0, size, buf.data())) {
+        return {};
+    }
+    void* trans = nullptr;
+    UINT transLen = 0;
+    if (!VerQueryValueW(buf.data(), L"\\VarFileInfo\\Translation",
+                        &trans, &transLen) || transLen < 4) {
+        return {};
+    }
+    const auto* lang = static_cast<const WORD*>(trans);
+    const QString subKey = QString("\\StringFileInfo\\%1%2\\CompanyName")
+        .arg(lang[0], 4, 16, QLatin1Char('0'))
+        .arg(lang[1], 4, 16, QLatin1Char('0'));
+    void* val = nullptr;
+    UINT valLen = 0;
+    if (!VerQueryValueW(buf.data(),
+                        reinterpret_cast<LPCWSTR>(subKey.utf16()), &val, &valLen)) {
+        return {};
+    }
+    return QString::fromWCharArray(static_cast<const WCHAR*>(val));
+}
+
+} // namespace
+#endif
+
 void ProcessScanner::scan(QList<ResultItem>& out, ProgressCb cb)
 {
 #ifdef _WIN32
@@ -69,7 +106,8 @@ void ProcessScanner::scan(QList<ResultItem>& out, ProgressCb cb)
             CloseHandle(h);
         }
 
-        const Advice adv = advice::classify(name, imagePath);
+        const QString company = companyNameOf(imagePath);
+        const Advice adv = advice::classify(name, imagePath, company);
         ResultItem item;
         item.category    = Category::RunningProcess;
         item.subCategory = (adv == Advice::Keep) ? SubCategory::ProcSystem
@@ -82,6 +120,7 @@ void ProcessScanner::scan(QList<ResultItem>& out, ProgressCb cb)
         item.source      = "运行中";
         item.advice      = adv;
         item.entryName   = name;
+        item.publisher   = company;
         // 说明列只保留进程名；建议级别由“建议”列展示，避免重复。
         item.description = mem <= 0 ? QString("%1（内存信息受限）").arg(name) : name;
         item.allPids     = QStringList{ QString::number(pe.th32ProcessID) };

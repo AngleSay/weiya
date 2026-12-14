@@ -1,6 +1,7 @@
 #include "resultmodel.h"
 #include "filesystemutil.h"
 
+#include <QFileInfo>
 #include <QHash>
 #include <vector>
 #include <algorithm>
@@ -8,6 +9,15 @@
 namespace dc {
 
 namespace {
+
+// 条目显示名：优先取业务名（进程名 / 软件名 / 启动项名 / 账号名），
+// 退回文件名，再退回完整路径
+QString displayNameOf(const ResultItem& item)
+{
+    if (!item.entryName.isEmpty()) return item.entryName;
+    const QString leaf = QFileInfo(item.path).fileName();
+    return leaf.isEmpty() ? item.path : leaf;
+}
 
 QColor categoryColor(Category c)
 {
@@ -31,7 +41,7 @@ QColor categoryColor(Category c)
 ResultModel::ResultModel(QObject* parent) : QAbstractTableModel(parent) {}
 
 int ResultModel::rowCount(const QModelIndex&) const { return items_.size(); }
-int ResultModel::columnCount(const QModelIndex&) const { return 8; }
+int ResultModel::columnCount(const QModelIndex&) const { return 9; }
 
 QVariant ResultModel::data(const QModelIndex& index, int role) const
 {
@@ -43,6 +53,7 @@ QVariant ResultModel::data(const QModelIndex& index, int role) const
     }
     if (role == Qt::ToolTipRole) {
         switch (index.column()) {
+        case Name:     return item.path;
         case Pid:      return item.pid ? QString::number(item.pid) : QString("—");
         case Category: return categoryName(item.category);
         case Size:     return fsutil::formatSize(item.sizeBytes);
@@ -57,6 +68,7 @@ QVariant ResultModel::data(const QModelIndex& index, int role) const
     if (role != Qt::DisplayRole) return {};
 
     switch (index.column()) {
+    case Name:     return displayNameOf(item);
     case Pid:      return item.pid ? QString::number(item.pid) : QString("—");
     case Category: return categoryName(item.category);
     case Size:     return fsutil::formatSize(item.sizeBytes);
@@ -90,9 +102,17 @@ bool ResultModel::setData(const QModelIndex& index, const QVariant& value, int r
 
 QVariant ResultModel::headerData(int section, Qt::Orientation orientation, int role) const
 {
-    if (orientation != Qt::Horizontal || role != Qt::DisplayRole) return {};
+    if (orientation != Qt::Horizontal) return {};
+    if (role == Qt::TextAlignmentRole) {
+        // 勾选列居中，其余表头统一左对齐，视觉更整齐
+        return section == Check
+            ? QVariant(Qt::AlignHCenter | Qt::AlignVCenter)
+            : QVariant(Qt::AlignLeft | Qt::AlignVCenter);
+    }
+    if (role != Qt::DisplayRole) return {};
     switch (section) {
     case Check:    return "";
+    case Name:     return "名称";
     case Pid:      return "PID";
     case Category: return "分类";
     case Size:     return "大小";

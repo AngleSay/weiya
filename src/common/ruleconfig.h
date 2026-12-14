@@ -13,4 +13,20 @@ QString expandEnv(const QString& path);
 // 文件缺失或解析失败时返回空列表（内置默认规则不受影响，作为兜底）。
 QList<JunkTarget> loadExternalJunkTargets();
 
+// 扫描阈值集合：大文件 / 重复文件 / 闲置分代 / 软件收录。
+// 可在 junk-rules.json 的 "thresholds" 节中覆盖，缺项与整体缺失均回退默认值。
+struct ScanThresholds {
+    qint64 largeFileMinMB   = 200;
+    int    largeFileTopN    = 100;
+    qint64 duplicateMinMB   = 1;
+    int    idleActiveDays   = 30;
+    int    idleLowDays      = 90;
+    int    idleOldDays      = 180;
+    qint64 idleMinMB        = 10;
+    int    idleTopN         = 200;
+    int    installedAppTopN = 300;
+};
+
+ScanThresholds loadScanThresholds();
+
 } // namespace dc::rules

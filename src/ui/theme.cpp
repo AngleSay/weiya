@@ -29,7 +29,7 @@ QString ThemeConfig::dark() const { return currentPreset().dark; }
 
 ThemeConfig ThemeConfig::load()
 {
-    QSettings s("weiya", "weiya");
+    QSettings s("WeiYa", "WeiYa");
     ThemeConfig c;
     c.preset  = s.value("preset", c.preset).toString();
     c.bgMode  = s.value("bgMode", c.bgMode).toString();
@@ -40,7 +40,7 @@ ThemeConfig ThemeConfig::load()
 
 void ThemeConfig::save() const
 {
-    QSettings s("weiya", "weiya");
+    QSettings s("WeiYa", "WeiYa");
     s.setValue("preset", preset);
     s.setValue("bgMode", bgMode);
     s.setValue("bgColor", bgColor);

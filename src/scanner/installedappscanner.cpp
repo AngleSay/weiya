@@ -177,9 +177,10 @@ void InstalledAppScanner::scan(QList<ResultItem>& out, ProgressCb cb)
             if (seen.contains(dedup)) continue;
             seen.insert(dedup);
 
-            // 卸载命令：优先静默卸载串，退回普通卸载串。
-            QString uninstallCmd = app.value("QuietUninstallString").toString().trimmed();
-            if (uninstallCmd.isEmpty()) uninstallCmd = app.value("UninstallString").toString().trimmed();
+            // 卸载命令：交互式与静默串分别采集，卸载时优先静默
+            const QString quietCmd = app.value("QuietUninstallString").toString().trimmed();
+            const QString normalCmd = app.value("UninstallString").toString().trimmed();
+            const QString uninstallCmd = normalCmd.isEmpty() ? quietCmd : normalCmd;
 
             const QStringList tokens = brandTokens(publisher, name);
             QStringList residual = matchUserDirs(tokens);

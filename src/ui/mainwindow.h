@@ -57,6 +57,8 @@ private:
     void refreshSummary();
     void refreshChart();
     void refreshDriveCombo();
+    void updateEmptyState();
+    void updateProcessEmptyState();
     QSet<SubCategory> enabledSubs() const;
     QString selectedDrive() const;
     QStringList rootsForSelectedDrive() const;
@@ -76,6 +78,7 @@ private:
     QPushButton* btnClean     = nullptr;
     QPushButton* btnSelectAll = nullptr;
     QPushButton* btnSelectAllSub = nullptr;
+    QPushButton* btnHistory_  = nullptr;
     QPushButton* btnKill      = nullptr;
     QPushButton* btnDisable   = nullptr;
     QPushButton* btnRefreshProc_ = nullptr;
@@ -92,6 +95,8 @@ private:
     PieChartWidget* pie_      = nullptr;
     QComboBox* comboDim      = nullptr;
     QComboBox* comboDrive     = nullptr;
+    QWidget*   emptyState_    = nullptr;
+    QWidget*   procEmptyState_ = nullptr;
 
     ResultModel* modelFile_ = nullptr;
     ResultModel* modelProc_ = nullptr;

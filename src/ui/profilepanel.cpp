@@ -205,7 +205,7 @@ void ProfilePanel::onExport()
     }
 
     const QString file = QFileDialog::getSaveFileName(
-        this, "导出个人资料清单", "weiya-profile.csv", "CSV 表格 (*.csv)");
+        this, "导出个人资料清单", "WeiYa-profile.csv", "CSV 表格 (*.csv)");
     if (file.isEmpty()) return;
 
     QFile out(file);

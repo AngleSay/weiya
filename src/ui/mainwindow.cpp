@@ -5,10 +5,14 @@
 #include "apppanel.h"
 #include "appearancepanel.h"
 #include "apptheme.h"
+#include "rainbowtitlelabel.h"
 #include "piechartwidget.h"
+#include "mutedtextdelegate.h"
 #include "filesystemutil.h"
 #include "systeminfo.h"
 #include "cleaner/cleaner.h"
+#include "cleaner/cleanhistory.h"
+#include "common/ruleconfig.h"
 
 #include "scanner/basescanner.h"
 #include "scanner/emptyfolderscanner.h"
@@ -23,6 +27,7 @@
 #include "scanner/chatcachescanner.h"
 #include "scanner/regorphanscanner.h"
 #include "scanner/privacytracescanner.h"
+#include "historydialog.h"
 
 #include <QApplication>
 #include <QCheckBox>
@@ -50,11 +55,36 @@
 #include <QListWidget>
 #include <QDir>
 #include <QSet>
+#include <QFile>
+#include <QSvgRenderer>
+#include <QPainter>
 #include <utility>
 #include <QListWidgetItem>
 #include <QStackedWidget>
 
 namespace dc {
+
+namespace {
+
+// 读取 qrc 中的白色描边 SVG，替换为主题色后渲染为位图（用于白色背景上的空态图标）
+QPixmap tintedIcon(const QString& resPath, const QColor& color, const QSize& size)
+{
+    QFile f(resPath);
+    if (!f.open(QIODevice::ReadOnly)) return {};
+    QByteArray svg = f.readAll();
+    f.close();
+    svg.replace("#FFFFFF", color.name().toLatin1());
+    QSvgRenderer renderer(svg);
+    if (!renderer.isValid()) return {};
+    QPixmap pm(size);
+    pm.fill(Qt::transparent);
+    QPainter painter(&pm);
+    renderer.render(&painter);
+    painter.end();
+    return pm;
+}
+
+} // namespace
 
 // 细分类展示顺序与默认勾选
 static const struct SubEntry {
@@ -70,6 +100,7 @@ static const struct SubEntry {
     {SubCategory::RecycleBin,     true},
     {SubCategory::BrowserChrome,  true},
     {SubCategory::BrowserEdge,    true},
+    {SubCategory::BrowserFirefox, true},
     {SubCategory::UpdateCache,    true},
     {SubCategory::DevCache,       true},
     {SubCategory::BrokenShortcut, true},
@@ -89,13 +120,16 @@ static const struct SubEntry {
     {SubCategory::ProcUser,       false},
     {SubCategory::StartupReg,      true},
     {SubCategory::StartupFolder,  true},
+    {SubCategory::StartupTask,    true},
+    {SubCategory::StartupService, true},
 };
 
 MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent)
 {
     setWindowFlags(Qt::FramelessWindowHint);
+    config_ = ThemeConfig::load();   // 先载入外观配置，buildUi 注入饼图主题色
     buildUi();
-    setWindowTitle("薇娅");
+    setWindowTitle("WeiYa");
     resize(1280, 800);
 }
 
@@ -106,15 +140,13 @@ void MainWindow::buildUi()
     outer->setContentsMargins(0, 0, 0, 0);
     outer->setSpacing(0);
 
-    // ---- 无边框自定义标题栏 ----
+    // ---- 无边框自定义标题栏（品牌已移至侧栏，这里只留窗口控制） ----
     titleBar_ = new QFrame(central);
     titleBar_->setObjectName("titleBar");
     auto* titleLayout = new QHBoxLayout(titleBar_);
     titleLayout->setContentsMargins(16, 0, 10, 0);
     titleLayout->setSpacing(8);
 
-    auto* titleBrand = new QLabel("薇娅", titleBar_);
-    titleBrand->setObjectName("titleBrand");
     btnMin_   = new QPushButton("—", titleBar_);
     btnMax_   = new QPushButton("▢", titleBar_);
     btnClose_ = new QPushButton("✕", titleBar_);
@@ -125,7 +157,6 @@ void MainWindow::buildUi()
     }
     btnClose_->setObjectName("titleClose");
 
-    titleLayout->addWidget(titleBrand);
     titleLayout->addStretch(1);
     titleLayout->addWidget(btnMin_);
     titleLayout->addWidget(btnMax_);
@@ -147,17 +178,39 @@ void MainWindow::buildUi()
     sideLayout->setContentsMargins(0, 0, 0, 0);
     sideLayout->setSpacing(0);
 
+    // 品牌区：名称 + 一句话定位，撑起侧栏顶部视觉重心
+    auto* sideBrand = new RainbowTitleLabel("WeiYa", sideWidget);
+    sideBrand->setObjectName("sideBrand");
+    auto* sideCaption = new QLabel("磁盘清理 · 自启管理", sideWidget);
+    sideCaption->setObjectName("sideCaption");
+    sideLayout->addWidget(sideBrand);
+    sideLayout->addWidget(sideCaption);
+
     nav_ = new QListWidget(sideWidget);
     nav_->setObjectName("sideBar");
-    nav_->setFixedWidth(196);
+    nav_->setFixedWidth(212);
     nav_->setFrameShape(QFrame::NoFrame);
-    nav_->setSpacing(4);
+    nav_->setSpacing(2);
+    nav_->setIconSize(QSize(17, 17));
     const QStringList navItems = {
         "电脑清理", "进程与启动", "软件管理", "文件检索", "个人资料", "扫描设置", "外观"
     };
-    for (const QString& t : navItems) nav_->addItem(t);
+    const QStringList navIcons = {
+        ":/icons/clean.svg", ":/icons/process.svg", ":/icons/app.svg",
+        ":/icons/search.svg", ":/icons/profile.svg", ":/icons/settings.svg",
+        ":/icons/theme.svg"
+    };
+    for (int i = 0; i < navItems.size(); ++i) {
+        auto* item = new QListWidgetItem(QIcon(navIcons.at(i)), navItems.at(i));
+        nav_->addItem(item);
+    }
     nav_->setCurrentRow(0);
     sideLayout->addWidget(nav_, 1);
+
+    // 底部脚注：填充侧栏下方留白，标注版本
+    auto* sideFooter = new QLabel("v0.2.0 · 绿色版", sideWidget);
+    sideFooter->setObjectName("sideFooter");
+    sideLayout->addWidget(sideFooter);
 
     // ---- 右侧内容堆叠（顺序与左侧导航一一对应）----
     stack_ = new QStackedWidget(this);
@@ -176,6 +229,7 @@ void MainWindow::buildUi()
     connect(appearancePanel_, &AppearancePanel::themeApplied, this, [this](const ThemeConfig& cfg) {
         config_ = cfg;
         applyTheme(*static_cast<QApplication*>(qApp), cfg);
+        if (pie_) pie_->setAccentColor(QColor(cfg.primary()));
     });
 
     auto* body = new QWidget(central);
@@ -197,6 +251,10 @@ void MainWindow::buildUi()
     connect(nav_, &QListWidget::currentRowChanged, this, &MainWindow::onNavChanged);
     connect(btnScan, &QPushButton::clicked, this, &MainWindow::onScan);
     connect(btnClean, &QPushButton::clicked, this, &MainWindow::onClean);
+    connect(btnHistory_, &QPushButton::clicked, this, [this] {
+        HistoryDialog dlg(this);
+        dlg.exec();
+    });
     connect(btnKill, &QPushButton::clicked, this, &MainWindow::onKillProcess);
     connect(btnDisable, &QPushButton::clicked, this, &MainWindow::onDisableStartup);
     connect(btnRefreshProc_, &QPushButton::clicked, this, &MainWindow::onRefreshProcess);
@@ -249,28 +307,36 @@ QWidget* MainWindow::buildCleanPage()
     auto* toolCard = new QFrame;
     toolCard->setObjectName("card");
     auto* toolRow = new QHBoxLayout(toolCard);
-    toolRow->setContentsMargins(16, 14, 16, 14);
-    toolRow->setSpacing(10);
+    toolRow->setContentsMargins(16, 10, 16, 10);
+    toolRow->setSpacing(8);
 
     comboDim = new QComboBox(this);
     comboDim->addItem("按大类");
     comboDim->addItem("按子类");
     comboDim->addItem("按磁盘");
-    comboDim->setFixedWidth(130);
+    comboDim->setFixedWidth(126);
+    comboDim->setFixedHeight(34);
     comboDrive = new QComboBox(this);
     comboDrive->addItem("全部磁盘");
-    comboDrive->setFixedWidth(130);
+    comboDrive->setFixedWidth(126);
+    comboDrive->setFixedHeight(34);
 
     btnScan      = new QPushButton("开始扫描", this);
     btnScan->setObjectName("primary");
+    btnScan->setFixedHeight(34);
     btnClean     = new QPushButton("清理所选", this);
+    btnClean->setFixedHeight(34);
     btnSelectAll = new QPushButton("全选/取消", this);
+    btnSelectAll->setFixedHeight(34);
+    btnHistory_  = new QPushButton("清理记录", this);
+    btnHistory_->setFixedHeight(34);
     btnClean->setEnabled(false);
 
     toolRow->addWidget(comboDim);
     toolRow->addWidget(comboDrive);
     toolRow->addStretch(1);
     toolRow->addWidget(btnSelectAll);
+    toolRow->addWidget(btnHistory_);
     toolRow->addWidget(btnScan);
     toolRow->addWidget(btnClean);
     layout->addWidget(toolCard);
@@ -285,23 +351,67 @@ QWidget* MainWindow::buildCleanPage()
     tableFile_->verticalHeader()->hide();
     // 文件类条目无 PID，隐藏 PID 列，避免无意义占位。
     tableFile_->setColumnHidden(ResultModel::Pid, true);
-    tableFile_->setColumnWidth(0, 50);
-    tableFile_->setColumnWidth(2, 100);
-    tableFile_->setColumnWidth(3, 90);
-    tableFile_->setColumnWidth(4, 100);
-    tableFile_->setColumnWidth(5, 90);
+    // 路径 / 说明为辅助信息，用弱化色渲染，突出名称列
+    auto* muted = new MutedTextDelegate(QColor("#8496A9"), tableFile_);
+    tableFile_->setItemDelegateForColumn(ResultModel::Path, muted);
+    tableFile_->setItemDelegateForColumn(ResultModel::Desc, muted);
+    tableFile_->setColumnWidth(ResultModel::Check, 46);
+    tableFile_->setColumnWidth(ResultModel::Name, 180);
+    tableFile_->setColumnWidth(ResultModel::Category, 96);
+    tableFile_->setColumnWidth(ResultModel::Size, 90);
+    tableFile_->setColumnWidth(ResultModel::LastUsed, 100);
+    tableFile_->setColumnWidth(ResultModel::Advice, 92);
     auto* hfFile = tableFile_->horizontalHeader();
     hfFile->setSectionResizeMode(ResultModel::Path, QHeaderView::Stretch);
     hfFile->setSectionResizeMode(ResultModel::Desc, QHeaderView::Stretch);
 
     pie_ = new PieChartWidget(this);
     pie_->setMinimumWidth(280);
+    pie_->setAccentColor(QColor(config_.primary()));
 
     auto* tableCard = new QFrame;
     tableCard->setObjectName("card");
     auto* tableCardLayout = new QVBoxLayout(tableCard);
     tableCardLayout->setContentsMargins(12, 12, 12, 12);
-    tableCardLayout->addWidget(tableFile_);
+    tableCardLayout->addWidget(tableFile_, 1);
+
+    // 空态引导：未扫描时替代表格展示，扫描出结果后自动隐藏
+    emptyState_ = new QWidget(tableCard);
+    emptyState_->setObjectName("emptyState");
+    auto* emptyLayout = new QVBoxLayout(emptyState_);
+    emptyLayout->setSpacing(10);
+    auto* emptyBadge = new QLabel(emptyState_);
+    emptyBadge->setFixedSize(96, 96);
+    emptyBadge->setAlignment(Qt::AlignCenter);
+    {
+        const ThemeConfig cfg = ThemeConfig::load();
+        const QColor pc(cfg.primary());
+        emptyBadge->setStyleSheet(QString(
+            "background-color: rgba(%1, %2, %3, 0.10);"
+            "border-radius: 48px;")
+                .arg(pc.red()).arg(pc.green()).arg(pc.blue()));
+        emptyBadge->setPixmap(tintedIcon(":/icons/clean.svg", pc, QSize(42, 42)));
+    }
+    auto* emptyTitle = new QLabel("尚未扫描", emptyState_);
+    emptyTitle->setObjectName("emptyTitle");
+    emptyTitle->setAlignment(Qt::AlignCenter);
+    auto* emptyHint = new QLabel(
+        "点击下方「开始扫描」查找可清理项\n扫描结果与占用分布将在此展示", emptyState_);
+    emptyHint->setObjectName("secondary");
+    emptyHint->setAlignment(Qt::AlignCenter);
+    // 空态内置主操作按钮：一键直达，无需回到操作条
+    auto* emptyScan = new QPushButton("开始扫描", emptyState_);
+    emptyScan->setObjectName("primary");
+    emptyScan->setFixedSize(140, 38);
+    connect(emptyScan, &QPushButton::clicked, this, &MainWindow::onScan);
+    emptyLayout->addStretch(1);
+    emptyLayout->addWidget(emptyBadge, 0, Qt::AlignCenter);
+    emptyLayout->addWidget(emptyTitle);
+    emptyLayout->addWidget(emptyHint);
+    emptyLayout->addSpacing(6);
+    emptyLayout->addWidget(emptyScan, 0, Qt::AlignCenter);
+    emptyLayout->addStretch(1);
+    tableCardLayout->addWidget(emptyState_, 1);
 
     auto* pieCard = new QFrame;
     pieCard->setObjectName("card");
@@ -324,15 +434,19 @@ QWidget* MainWindow::buildCleanPage()
     progress->hide();
     layout->addWidget(progress);
 
-    // 底部状态 + 汇总
-    auto* bottom = new QHBoxLayout();
+    // 底部状态栏：卡片化，状态左、汇总右
+    auto* bottomCard = new QFrame;
+    bottomCard->setObjectName("statusCard");
+    auto* bottom = new QHBoxLayout(bottomCard);
+    bottom->setContentsMargins(14, 8, 14, 8);
     statusLabel  = new QLabel("就绪", this);
     statusLabel->setObjectName("secondary");
     summaryLabel = new QLabel("", this);
     bottom->addWidget(statusLabel, 1);
     bottom->addWidget(summaryLabel);
-    layout->addLayout(bottom);
+    layout->addWidget(bottomCard);
 
+    updateEmptyState();
     return page;
 }
 
@@ -361,6 +475,9 @@ QWidget* MainWindow::buildProcessPage()
     btnDisable = new QPushButton("禁用启动项", this);
     btnRefreshProc_ = new QPushButton("刷新进程", this);
     btnRefreshProc_->setObjectName("primary");
+    btnKill->setFixedHeight(34);
+    btnDisable->setFixedHeight(34);
+    btnRefreshProc_->setFixedHeight(34);
     chkGuard   = new QCheckBox("实时防护（自动结束可禁用候选）", this);
     btnKill->setEnabled(false);
     btnDisable->setEnabled(false);
@@ -385,12 +502,16 @@ QWidget* MainWindow::buildProcessPage()
     tableProc_->setSelectionBehavior(QAbstractItemView::SelectRows);
     tableProc_->horizontalHeader()->setStretchLastSection(true);
     tableProc_->verticalHeader()->hide();
-    tableProc_->setColumnWidth(0, 50);
-    tableProc_->setColumnWidth(1, 70);
-    tableProc_->setColumnWidth(2, 100);
-    tableProc_->setColumnWidth(3, 90);
-    tableProc_->setColumnWidth(4, 100);
-    tableProc_->setColumnWidth(5, 90);
+    auto* mutedProc = new MutedTextDelegate(QColor("#8496A9"), tableProc_);
+    tableProc_->setItemDelegateForColumn(ResultModel::Path, mutedProc);
+    tableProc_->setItemDelegateForColumn(ResultModel::Desc, mutedProc);
+    tableProc_->setColumnWidth(ResultModel::Check, 46);
+    tableProc_->setColumnWidth(ResultModel::Name, 180);
+    tableProc_->setColumnWidth(ResultModel::Pid, 70);
+    tableProc_->setColumnWidth(ResultModel::Category, 96);
+    tableProc_->setColumnWidth(ResultModel::Size, 90);
+    tableProc_->setColumnWidth(ResultModel::LastUsed, 100);
+    tableProc_->setColumnWidth(ResultModel::Advice, 92);
     auto* hfProc = tableProc_->horizontalHeader();
     hfProc->setSectionResizeMode(ResultModel::Path, QHeaderView::Stretch);
     hfProc->setSectionResizeMode(ResultModel::Desc, QHeaderView::Stretch);
@@ -399,9 +520,46 @@ QWidget* MainWindow::buildProcessPage()
     tableCard->setObjectName("card");
     auto* tableCardLayout = new QVBoxLayout(tableCard);
     tableCardLayout->setContentsMargins(12, 12, 12, 12);
-    tableCardLayout->addWidget(tableProc_);
+    tableCardLayout->addWidget(tableProc_, 1);
+
+    // 空态引导：进程 / 启动项表为空时展示
+    procEmptyState_ = new QWidget(tableCard);
+    procEmptyState_->setObjectName("emptyState");
+    auto* emptyLayout = new QVBoxLayout(procEmptyState_);
+    emptyLayout->setSpacing(10);
+    auto* emptyBadge = new QLabel(procEmptyState_);
+    emptyBadge->setFixedSize(96, 96);
+    emptyBadge->setAlignment(Qt::AlignCenter);
+    {
+        const QColor pc(config_.primary());
+        emptyBadge->setStyleSheet(QString(
+            "background-color: rgba(%1, %2, %3, 0.10);"
+            "border-radius: 48px;")
+                .arg(pc.red()).arg(pc.green()).arg(pc.blue()));
+        emptyBadge->setPixmap(tintedIcon(":/icons/process.svg", pc, QSize(42, 42)));
+    }
+    auto* emptyTitle = new QLabel("暂无进程数据", procEmptyState_);
+    emptyTitle->setObjectName("emptyTitle");
+    emptyTitle->setAlignment(Qt::AlignCenter);
+    auto* emptyHint = new QLabel(
+        "点击下方「刷新进程」枚举当前后台进程与开机启动项", procEmptyState_);
+    emptyHint->setObjectName("secondary");
+    emptyHint->setAlignment(Qt::AlignCenter);
+    auto* emptyRefresh = new QPushButton("刷新进程", procEmptyState_);
+    emptyRefresh->setObjectName("primary");
+    emptyRefresh->setFixedSize(140, 38);
+    connect(emptyRefresh, &QPushButton::clicked, this, &MainWindow::onRefreshProcess);
+    emptyLayout->addStretch(1);
+    emptyLayout->addWidget(emptyBadge, 0, Qt::AlignCenter);
+    emptyLayout->addWidget(emptyTitle);
+    emptyLayout->addWidget(emptyHint);
+    emptyLayout->addSpacing(6);
+    emptyLayout->addWidget(emptyRefresh, 0, Qt::AlignCenter);
+    emptyLayout->addStretch(1);
+    tableCardLayout->addWidget(procEmptyState_, 1);
     layout->addWidget(tableCard, 1);
 
+    updateProcessEmptyState();
     return page;
 }
 
@@ -497,6 +655,8 @@ void MainWindow::onScan()
         }
         modelFile_->setItems(fileItems);
         modelProc_->setItems(procItems);
+        updateEmptyState();
+        updateProcessEmptyState();
 
         scanning_ = false;
         btnScan->setEnabled(true);
@@ -528,6 +688,9 @@ void MainWindow::onScan()
         scanners << new RegOrphanScanner();
         scanners << new PrivacyTraceScanner();
 
+        // 外置阈值配置：大文件 / 重复文件 / 闲置分代 / 软件收录条数
+        const rules::ScanThresholds th = rules::loadScanThresholds();
+
         scanTotal_ = scanners.size();
         scanDone_.store(0);
         auto progressCb = [this](int local) {
@@ -540,6 +703,20 @@ void MainWindow::onScan()
         for (BaseScanner* s : scanners) {
             s->setRoots(roots);
             s->setEnabledSubs(enabled);
+            if (auto* lfs = dynamic_cast<LargeFileScanner*>(s)) {
+                lfs->setMinSizeMB(th.largeFileMinMB);
+                lfs->setTopN(th.largeFileTopN);
+            } else if (auto* dfs = dynamic_cast<DuplicateFileScanner*>(s)) {
+                dfs->setMinSizeMB(th.duplicateMinMB);
+            } else if (auto* idle = dynamic_cast<IdleFileScanner*>(s)) {
+                idle->setActiveDays(th.idleActiveDays);
+                idle->setLowDays(th.idleLowDays);
+                idle->setOldDays(th.idleOldDays);
+                idle->setMinSizeMB(th.idleMinMB);
+                idle->setTopN(th.idleTopN);
+            } else if (auto* ias = dynamic_cast<InstalledAppScanner*>(s)) {
+                ias->setTopN(th.installedAppTopN);
+            }
             s->scan(out, progressCb);
             scanDone_.fetch_add(1);
         }
@@ -589,15 +766,25 @@ void MainWindow::onClean()
     }
 
     const qint64 freed = modelFile_->selectedSize();
+    int regOrphans = 0;
+    for (const ResultItem& it : sel) {
+        if (it.subCategory == SubCategory::RegOrphan) ++regOrphans;
+    }
+    QString note;
+    if (regOrphans > 0) {
+        note = QString("\n其中含 %1 项注册表卸载残留：删除前会自动导出 .reg 备份，可在备份目录中恢复。")
+                   .arg(regOrphans);
+    }
     const int ret = QMessageBox::question(
         this, "确认清理",
-        QString("将删除勾选的 %1 项，预计释放 %2。\n此操作不可恢复，是否继续？")
-            .arg(sel.size()).arg(fsutil::formatSize(freed)),
+        QString("将清理勾选的 %1 项，预计释放 %2。%3\n文件会先移入回收站（可从回收站恢复），是否继续？")
+            .arg(sel.size()).arg(fsutil::formatSize(freed)).arg(note),
         QMessageBox::Yes | QMessageBox::No, QMessageBox::No);
     if (ret != QMessageBox::Yes) return;
 
     Cleaner cleaner;
     CleanReport report = cleaner.clean(sel);
+    CleanHistory::append(report, sel);
 
     QMessageBox::information(
         this, "清理完成",
@@ -631,11 +818,12 @@ void MainWindow::onKillProcess()
             continue;
         }
         // 同名聚合条目：遍历该组全部 PID；未聚合时回退单 PID。
+        // 使用进程树结束：子进程一并退出，避免代理类进程被守护重启。
         const QStringList pids = it.allPids.isEmpty()
             ? QStringList{ QString::number(it.pid) } : it.allPids;
         for (const QString& p : pids) {
             const quint64 pid = p.toULongLong();
-            if (cleaner.killProcess(pid)) {
+            if (cleaner.killProcessTree(pid)) {
                 ++ok;
                 appendLog(QString("已结束进程：%1（PID %2）").arg(it.description).arg(pid));
             } else {
@@ -670,7 +858,8 @@ void MainWindow::onDisableStartup()
     }
 
     QMessageBox::information(this, "禁用启动项",
-        QString("成功禁用 %1 项，失败 %2 项。\n被禁用的启动文件夹项已移入备份目录，可恢复。")
+        QString("成功禁用 %1 项，失败 %2 项。\n启动文件夹项已移入备份目录；"
+                "服务与计划任务保留定义并记录备份，可随时恢复。")
             .arg(report.success).arg(report.failed));
     onScan();
 }
@@ -707,6 +896,7 @@ void MainWindow::onRefreshProcess()
         btnKill->setEnabled(true);
         btnDisable->setEnabled(true);
         progressProc_->setValue(100);
+        updateProcessEmptyState();
         watcherProc_->deleteLater();
         watcherProc_ = nullptr;
     });
@@ -739,6 +929,25 @@ void MainWindow::onSelectAllSub(int)
     const bool check = !(subChecks_.begin().value()->isChecked());
     for (auto it = subChecks_.begin(); it != subChecks_.end(); ++it) {
         it.value()->setChecked(check);
+    }
+}
+
+void MainWindow::updateEmptyState()
+{
+    // 空态与结果表互斥：有条目显示表格，无条目显示引导空态
+    if (emptyState_ && modelFile_) {
+        const bool empty = modelFile_->totalCount() == 0;
+        emptyState_->setVisible(empty);
+        if (tableFile_) tableFile_->setVisible(!empty);
+    }
+}
+
+void MainWindow::updateProcessEmptyState()
+{
+    if (procEmptyState_ && modelProc_) {
+        const bool empty = modelProc_->totalCount() == 0;
+        procEmptyState_->setVisible(empty);
+        if (tableProc_) tableProc_->setVisible(!empty);
     }
 }
 

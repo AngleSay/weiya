@@ -17,8 +17,8 @@ cmake --build build -j4
 if errorlevel 1 goto :error
 
 echo.
-echo 构建完成，产物： build\weiya.exe
-echo 打包依赖： windeployqt --release build\weiya.exe
+echo 构建完成，产物： build\WeiYa.exe
+echo 打包依赖： windeployqt --release build\WeiYa.exe
 endlocal
 exit /b 0
 

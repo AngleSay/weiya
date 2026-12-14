@@ -31,6 +31,7 @@ QString subCategoryName(SubCategory sub)
     case SubCategory::RecycleBin:     return "回收站";
     case SubCategory::BrowserChrome:  return "Chrome 缓存";
     case SubCategory::BrowserEdge:    return "Edge 缓存";
+    case SubCategory::BrowserFirefox: return "Firefox 缓存";
     case SubCategory::UpdateCache:    return "Update 缓存";
     case SubCategory::DevCache:       return "开发缓存";
     case SubCategory::BrokenShortcut: return "失效快捷方式";
@@ -50,6 +51,8 @@ QString subCategoryName(SubCategory sub)
     case SubCategory::ProcUser:         return "用户进程";
     case SubCategory::StartupReg:      return "注册表启动项";
     case SubCategory::StartupFolder:  return "启动文件夹项";
+    case SubCategory::StartupTask:    return "计划任务";
+    case SubCategory::StartupService: return "系统服务";
     case SubCategory::ProfileBookmark: return "浏览器书签";
     case SubCategory::ProfilePassword: return "保存密码";
     case SubCategory::ProfileCookie:   return "Cookie";
@@ -71,6 +74,7 @@ QColor subCategoryColor(SubCategory sub)
     case SubCategory::RecycleBin:     return QColor("#FFA726");
     case SubCategory::BrowserChrome:  return QColor("#66BB6A");
     case SubCategory::BrowserEdge:    return QColor("#5C6BC0");
+    case SubCategory::BrowserFirefox: return QColor("#FF7043");
     case SubCategory::UpdateCache:    return QColor("#00ACC1");
     case SubCategory::DevCache:       return QColor("#7E57C2");
     case SubCategory::BrokenShortcut: return QColor("#9E9E9E");
@@ -90,6 +94,8 @@ QColor subCategoryColor(SubCategory sub)
     case SubCategory::ProcUser:        return QColor("#4C8BF5");
     case SubCategory::StartupReg:      return QColor("#AB47BC");
     case SubCategory::StartupFolder:   return QColor("#26A69A");
+    case SubCategory::StartupTask:     return QColor("#7E57C2");
+    case SubCategory::StartupService:  return QColor("#607D8B");
     case SubCategory::ProfileBookmark: return QColor("#1E88E5");
     case SubCategory::ProfilePassword: return QColor("#8E24AA");
     case SubCategory::ProfileCookie:   return QColor("#00897B");

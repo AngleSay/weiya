@@ -20,6 +20,10 @@ bool removeDirectoryRecursive(const QString& path);
 // 删除单个文件，返回是否成功
 bool removeFile(const QString& path);
 
+// 将文件 / 目录移入回收站（Windows IFileOperation，可撤销）；
+// 失败返回 false，调用方再决定是否退回永久删除。非 Windows 平台恒为 false。
+bool moveToRecycleBin(const QString& path);
+
 // 列出本机可扫描的盘符 / 根目录
 // Windows: C:\ D:\ ...；其他平台: "/" 及其挂载点
 QStringList listScannableRoots();

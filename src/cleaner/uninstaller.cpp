@@ -76,8 +76,15 @@ QStringList listShortcuts(const QString& root)
 
 bool Uninstaller::runOfficialUninstall(const ResultItem& app)
 {
-    if (app.uninstallCmd.trimmed().isEmpty()) return false;
+    // 优先使用静默卸载串（QuietUninstallString）：无弹窗完成后再回退交互式向导。
     // 经 cmd /C 解析带引号与参数的卸载命令，分离进程由官方卸载器接管。
+    if (!app.quietUninstallCmd.trimmed().isEmpty()) {
+        if (QProcess::startDetached("cmd.exe",
+                QStringList{"/C", app.quietUninstallCmd.trimmed()})) {
+            return true;
+        }
+    }
+    if (app.uninstallCmd.trimmed().isEmpty()) return false;
     return QProcess::startDetached("cmd.exe", QStringList{"/C", app.uninstallCmd});
 }
 
