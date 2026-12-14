@@ -11,6 +11,7 @@ class RainbowTitleLabel : public QLabel {
     Q_OBJECT
 public:
     explicit RainbowTitleLabel(QWidget* parent = nullptr);
+    explicit RainbowTitleLabel(const QString& text, QWidget* parent = nullptr);
 
 protected:
     void paintEvent(QPaintEvent* ev) override;

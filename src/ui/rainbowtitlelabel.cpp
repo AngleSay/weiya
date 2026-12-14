@@ -26,6 +26,12 @@ RainbowTitleLabel::RainbowTitleLabel(QWidget* parent) : QLabel(parent)
     timer_->start(33);  // ~30fps 流光
 }
 
+RainbowTitleLabel::RainbowTitleLabel(const QString& text, QWidget* parent)
+    : RainbowTitleLabel(parent)
+{
+    setText(text);
+}
+
 void RainbowTitleLabel::advance()
 {
     phase_ = (phase_ + 4) % 256;
