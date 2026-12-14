@@ -84,10 +84,11 @@ void AppPanel::buildUi()
     table_->setColumnWidth(Name, 180);
     table_->setColumnWidth(Version, 90);
     table_->setColumnWidth(Publisher, 130);
-    table_->setColumnWidth(Location, 220);
-    table_->setColumnWidth(Cache, 170);
     table_->setColumnWidth(Size, 80);
     table_->setColumnWidth(Date, 100);
+    auto* hfApp = table_->horizontalHeader();
+    hfApp->setSectionResizeMode(Location, QHeaderView::Stretch);
+    hfApp->setSectionResizeMode(Cache, QHeaderView::Stretch);
 
     auto* tableCard = new QFrame;
     tableCard->setObjectName("card");
@@ -171,9 +172,10 @@ void AppPanel::fillTable(const QList<ResultItem>& items)
             date
         };
         QList<QStandardItem*> cells;
-        for (const QString& v : row) {
-            auto* c = new QStandardItem(v);
+        for (int i = 0; i < row.size(); ++i) {
+            auto* c = new QStandardItem(row[i]);
             c->setEditable(false);
+            c->setToolTip(row[i]);
             cells << c;
         }
         model_->appendRow(cells);

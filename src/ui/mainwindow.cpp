@@ -290,7 +290,9 @@ QWidget* MainWindow::buildCleanPage()
     tableFile_->setColumnWidth(3, 90);
     tableFile_->setColumnWidth(4, 100);
     tableFile_->setColumnWidth(5, 90);
-    tableFile_->setColumnWidth(6, 220);
+    auto* hfFile = tableFile_->horizontalHeader();
+    hfFile->setSectionResizeMode(ResultModel::Path, QHeaderView::Stretch);
+    hfFile->setSectionResizeMode(ResultModel::Desc, QHeaderView::Stretch);
 
     pie_ = new PieChartWidget(this);
     pie_->setMinimumWidth(280);
@@ -385,11 +387,13 @@ QWidget* MainWindow::buildProcessPage()
     tableProc_->verticalHeader()->hide();
     tableProc_->setColumnWidth(0, 50);
     tableProc_->setColumnWidth(1, 70);
-    tableProc_->setColumnWidth(2, 110);
+    tableProc_->setColumnWidth(2, 100);
     tableProc_->setColumnWidth(3, 90);
     tableProc_->setColumnWidth(4, 100);
     tableProc_->setColumnWidth(5, 90);
-    tableProc_->setColumnWidth(7, 300);
+    auto* hfProc = tableProc_->horizontalHeader();
+    hfProc->setSectionResizeMode(ResultModel::Path, QHeaderView::Stretch);
+    hfProc->setSectionResizeMode(ResultModel::Desc, QHeaderView::Stretch);
 
     auto* tableCard = new QFrame;
     tableCard->setObjectName("card");

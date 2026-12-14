@@ -38,6 +38,10 @@ void ProfilePanel::buildUi()
     root->setContentsMargins(24, 22, 24, 18);
     root->setSpacing(14);
 
+    auto* title = new QLabel("个人资料", this);
+    title->setObjectName("pageTitle");
+    root->addWidget(title);
+
     hint_ = new QLabel(
         "以下为受保护的个人资料，不会被自动清理；如需删除请手动勾选并确认。", this);
     hint_->setObjectName("secondary");
@@ -79,7 +83,9 @@ void ProfilePanel::buildUi()
     table_->setColumnWidth(2, 110);
     table_->setColumnWidth(3, 90);
     table_->setColumnWidth(4, 100);
-    table_->setColumnWidth(6, 360);
+    auto* hfProf = table_->horizontalHeader();
+    hfProf->setSectionResizeMode(ResultModel::Path, QHeaderView::Stretch);
+    hfProf->setSectionResizeMode(ResultModel::Desc, QHeaderView::Stretch);
     // 个人资料页不需要 PID / 建议列
     table_->hideColumn(1);
     table_->hideColumn(5);

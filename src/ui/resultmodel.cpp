@@ -41,6 +41,19 @@ QVariant ResultModel::data(const QModelIndex& index, int role) const
     if (role == Qt::CheckStateRole && index.column() == Check) {
         return item.selected ? Qt::Checked : Qt::Unchecked;
     }
+    if (role == Qt::ToolTipRole) {
+        switch (index.column()) {
+        case Pid:      return item.pid ? QString::number(item.pid) : QString("—");
+        case Category: return categoryName(item.category);
+        case Size:     return fsutil::formatSize(item.sizeBytes);
+        case LastUsed: return item.lastUsed.isValid()
+                            ? item.lastUsed.toString("yyyy-MM-dd") : QString("—");
+        case Advice:   return adviceName(item.advice);
+        case Path:     return item.path;
+        case Desc:     return item.description;
+        default:       return {};
+        }
+    }
     if (role != Qt::DisplayRole) return {};
 
     switch (index.column()) {

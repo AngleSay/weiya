@@ -34,6 +34,13 @@ QVariant SearchResultModel::data(const QModelIndex& index, int role) const
     if (!index.isValid() || index.row() >= items_.size()) return {};
     const indexer::IndexEntry& e = items_[index.row()];
 
+    if (role == Qt::ToolTipRole) {
+        switch (index.column()) {
+        case Name: return e.name;
+        case Path: return e.path;
+        default:   return {};
+        }
+    }
     if (role != Qt::DisplayRole) return {};
     switch (index.column()) {
     case Name:     return e.name;
@@ -202,10 +209,10 @@ void SearchPanel::buildUi()
     table_->horizontalHeader()->setStretchLastSection(true);
     table_->verticalHeader()->hide();
     table_->setColumnWidth(SearchResultModel::Name, 220);
-    table_->setColumnWidth(SearchResultModel::Path, 360);
     table_->setColumnWidth(SearchResultModel::Size, 90);
     table_->setColumnWidth(SearchResultModel::Modified, 140);
     table_->setColumnWidth(SearchResultModel::Kind, 70);
+    table_->horizontalHeader()->setSectionResizeMode(SearchResultModel::Path, QHeaderView::Stretch);
 
     auto* tableCard = new QFrame;
     tableCard->setObjectName("card");
