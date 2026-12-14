@@ -4,6 +4,7 @@
 #include <QSet>
 #include <QStringList>
 #include <QPoint>
+#include <QFutureWatcher>
 #include <atomic>
 #include "resultitem.h"
 #include "animatedprogressbar.h"
@@ -18,7 +19,6 @@ class QTimer;
 class QListWidget;
 class QStackedWidget;
 class QFrame;
-class QFutureWatcher;
 
 namespace dc {
 
