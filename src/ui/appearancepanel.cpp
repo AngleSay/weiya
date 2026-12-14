@@ -46,6 +46,7 @@ void AppearancePanel::buildUi()
 
     auto* presetRow = new QHBoxLayout;
     auto* presetLabel = new QLabel("主题色", this);
+    presetLabel->setFixedWidth(72);
     comboPreset_ = new QComboBox(this);
     for (const ThemePreset& p : themePresets()) comboPreset_->addItem(p.name, p.key);
     presetRow->addWidget(presetLabel);
@@ -54,6 +55,7 @@ void AppearancePanel::buildUi()
 
     auto* bgRow = new QHBoxLayout;
     auto* bgLabel = new QLabel("背景模式", this);
+    bgLabel->setFixedWidth(72);
     comboBgMode_ = new QComboBox(this);
     comboBgMode_->addItem("纯色", "color");
     comboBgMode_->addItem("图片", "image");
@@ -63,6 +65,7 @@ void AppearancePanel::buildUi()
 
     auto* colorRow = new QHBoxLayout;
     auto* colorLabel = new QLabel("背景颜色", this);
+    colorLabel->setFixedWidth(72);
     btnColor_ = new QPushButton(this);
     btnColor_->setFixedWidth(120);
     colorRow->addWidget(colorLabel);
@@ -72,6 +75,7 @@ void AppearancePanel::buildUi()
 
     auto* imageRow = new QHBoxLayout;
     auto* imageLabel = new QLabel("背景图片", this);
+    imageLabel->setFixedWidth(72);
     editImage_ = new QLineEdit(this);
     editImage_->setPlaceholderText("选择本地图片作为背景（留空则纯色）");
     btnImage_ = new QPushButton("浏览…", this);

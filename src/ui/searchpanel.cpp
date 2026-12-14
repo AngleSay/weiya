@@ -106,7 +106,7 @@ void SearchPanel::buildUi()
     auto* toolCard = new QFrame;
     toolCard->setObjectName("card");
     auto* toolRow = new QHBoxLayout(toolCard);
-    toolRow->setContentsMargins(16, 12, 16, 12);
+    toolRow->setContentsMargins(16, 14, 16, 14);
     toolRow->setSpacing(10);
 
     editKeyword_ = new QLineEdit(this);
@@ -114,12 +114,15 @@ void SearchPanel::buildUi()
     editKeyword_->setMinimumWidth(260);
 
     comboDrive_ = new QComboBox(this);
+    comboDrive_->setFixedWidth(130);
     comboKind_  = new QComboBox(this);
+    comboKind_->setFixedWidth(120);
     comboKind_->addItem("全部类型", int(indexer::Kind::Any));
     comboKind_->addItem("文件",     int(indexer::Kind::File));
     comboKind_->addItem("目录",     int(indexer::Kind::Dir));
 
     comboSort_ = new QComboBox(this);
+    comboSort_->setFixedWidth(120);
     comboSort_->addItem("按名称",   int(indexer::SortBy::Name));
     comboSort_->addItem("按大小",   int(indexer::SortBy::Size));
     comboSort_->addItem("按修改时间", int(indexer::SortBy::Modified));
@@ -130,7 +133,6 @@ void SearchPanel::buildUi()
     btnCopyPath_ = new QPushButton("复制路径", this);
 
     toolRow->addWidget(editKeyword_, 1);
-    toolRow->addWidget(comboDrive_);
     toolRow->addWidget(comboKind_);
     toolRow->addWidget(comboSort_);
     toolRow->addWidget(btnRebuild_);
@@ -142,7 +144,7 @@ void SearchPanel::buildUi()
     auto* filterCard = new QFrame;
     filterCard->setObjectName("card");
     auto* filterRow = new QHBoxLayout(filterCard);
-    filterRow->setContentsMargins(16, 10, 16, 10);
+    filterRow->setContentsMargins(16, 12, 16, 12);
     filterRow->setSpacing(12);
 
     auto* sizeLabel = new QLabel("大小", this);
@@ -161,6 +163,7 @@ void SearchPanel::buildUi()
     ageLabel->setObjectName("secondary");
     ageLabel->setMinimumWidth(56);
     comboAge_ = new QComboBox(this);
+    comboAge_->setFixedWidth(120);
     comboAge_->addItem("不限时间");
     comboAge_->addItem("近 7 天");
     comboAge_->addItem("近 30 天");
@@ -175,14 +178,16 @@ void SearchPanel::buildUi()
     editExt_->setPlaceholderText("逗号分隔，如 pdf,docx");
     editExt_->setMinimumWidth(180);
 
+    filterRow->addWidget(comboDrive_);
+    filterRow->addSpacing(10);
     filterRow->addWidget(sizeLabel);
     filterRow->addWidget(editMinSize_);
     filterRow->addWidget(tilde);
     filterRow->addWidget(editMaxSize_);
-    filterRow->addSpacing(8);
+    filterRow->addSpacing(10);
     filterRow->addWidget(ageLabel);
     filterRow->addWidget(comboAge_);
-    filterRow->addSpacing(8);
+    filterRow->addSpacing(10);
     filterRow->addWidget(extLabel);
     filterRow->addWidget(editExt_, 1);
     layout->addWidget(filterCard);
@@ -205,7 +210,7 @@ void SearchPanel::buildUi()
     auto* tableCard = new QFrame;
     tableCard->setObjectName("card");
     auto* tableCardLayout = new QVBoxLayout(tableCard);
-    tableCardLayout->setContentsMargins(0, 0, 0, 0);
+    tableCardLayout->setContentsMargins(12, 12, 12, 12);
     tableCardLayout->addWidget(table_);
     layout->addWidget(tableCard, 1);
 

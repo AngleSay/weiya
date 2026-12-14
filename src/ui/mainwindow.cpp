@@ -33,6 +33,10 @@
 #include <QComboBox>
 #include <QFrame>
 #include <QMenuBar>
+#include <QEvent>
+#include <QMouseEvent>
+#include <QGraphicsDropShadowEffect>
+#include <QColor>
 #include <QTimer>
 #include <QVBoxLayout>
 #include <QHBoxLayout>
@@ -89,28 +93,59 @@ static const struct SubEntry {
 
 MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent)
 {
+    setWindowFlags(Qt::FramelessWindowHint);
     buildUi();
     setWindowTitle("薇娅");
-    resize(1240, 760);
+    resize(1280, 800);
 }
 
 void MainWindow::buildUi()
 {
     auto* central = new QWidget(this);
-    auto* root = new QHBoxLayout(central);
-    root->setContentsMargins(0, 0, 0, 0);
-    root->setSpacing(0);
+    auto* outer = new QVBoxLayout(central);
+    outer->setContentsMargins(0, 0, 0, 0);
+    outer->setSpacing(0);
 
-    // ---- 左侧导航栏（品牌区 + 菜单）----
+    // ---- 无边框自定义标题栏 ----
+    titleBar_ = new QFrame(central);
+    titleBar_->setObjectName("titleBar");
+    auto* titleLayout = new QHBoxLayout(titleBar_);
+    titleLayout->setContentsMargins(16, 0, 10, 0);
+    titleLayout->setSpacing(8);
+
+    auto* titleBrand = new QLabel("薇娅", titleBar_);
+    titleBrand->setObjectName("titleBrand");
+    btnMin_   = new QPushButton("—", titleBar_);
+    btnMax_   = new QPushButton("▢", titleBar_);
+    btnClose_ = new QPushButton("✕", titleBar_);
+    for (QPushButton* b : {btnMin_, btnMax_, btnClose_}) {
+        b->setObjectName("titleBtn");
+        b->setFixedSize(38, 30);
+        b->setCursor(Qt::PointingHandCursor);
+    }
+    btnClose_->setObjectName("titleClose");
+
+    titleLayout->addWidget(titleBrand);
+    titleLayout->addStretch(1);
+    titleLayout->addWidget(btnMin_);
+    titleLayout->addWidget(btnMax_);
+    titleLayout->addWidget(btnClose_);
+    outer->addWidget(titleBar_);
+
+    connect(btnMin_, &QPushButton::clicked, this, &QMainWindow::showMinimized);
+    connect(btnClose_, &QPushButton::clicked, this, &QMainWindow::close);
+    connect(btnMax_, &QPushButton::clicked, this, [this] {
+        if (isMaximized()) { showNormal(); btnMax_->setText("▢"); }
+        else { showMaximized(); btnMax_->setText("❐"); }
+    });
+    titleBar_->installEventFilter(this);
+
+    // ---- 左侧导航栏（菜单）----
     auto* sideWidget = new QWidget(this);
     sideWidget->setObjectName("sidePanel");
     auto* sideLayout = new QVBoxLayout(sideWidget);
     sideLayout->setContentsMargins(0, 0, 0, 0);
     sideLayout->setSpacing(0);
-
-    auto* brand = new QLabel("薇娅", sideWidget);
-    brand->setObjectName("sideBrand");
-    sideLayout->addWidget(brand);
 
     nav_ = new QListWidget(sideWidget);
     nav_->setObjectName("sideBar");
@@ -143,12 +178,16 @@ void MainWindow::buildUi()
         applyTheme(*static_cast<QApplication*>(qApp), cfg);
     });
 
+    auto* body = new QWidget(central);
+    auto* root = new QHBoxLayout(body);
+    root->setContentsMargins(0, 0, 0, 0);
+    root->setSpacing(0);
     root->addWidget(sideWidget);
     root->addWidget(stack_, 1);
+    outer->addWidget(body, 1);
     setCentralWidget(central);
 
-    // 本程序不使用菜单栏：隐藏 QMainWindow 内置空菜单栏，避免多出一条原生灰横条。
-    menuBar()->hide();
+    attachCardShadow(central);
 
     // ---- 实时防护定时器 ----
     guardTimer = new QTimer(this);
@@ -205,19 +244,21 @@ QWidget* MainWindow::buildCleanPage()
     titleBox->addWidget(sysInfoLabel);
     layout->addLayout(titleBox);
 
-    // 操作条：左侧分布图维度 / 磁盘筛选，右侧操作按钮
+    // 操作条：左侧维度/磁盘筛选，右侧操作按钮
     auto* toolCard = new QFrame;
     toolCard->setObjectName("card");
     auto* toolRow = new QHBoxLayout(toolCard);
-    toolRow->setContentsMargins(16, 12, 16, 12);
+    toolRow->setContentsMargins(16, 14, 16, 14);
     toolRow->setSpacing(10);
 
     comboDim = new QComboBox(this);
     comboDim->addItem("按大类");
     comboDim->addItem("按子类");
     comboDim->addItem("按磁盘");
+    comboDim->setFixedWidth(130);
     comboDrive = new QComboBox(this);
     comboDrive->addItem("全部磁盘");
+    comboDrive->setFixedWidth(130);
 
     btnScan      = new QPushButton("开始扫描", this);
     btnScan->setObjectName("primary");
@@ -225,10 +266,6 @@ QWidget* MainWindow::buildCleanPage()
     btnSelectAll = new QPushButton("全选/取消", this);
     btnClean->setEnabled(false);
 
-    auto* dimLabel = new QLabel("分布图", this);
-    dimLabel->setObjectName("secondary");
-
-    toolRow->addWidget(dimLabel);
     toolRow->addWidget(comboDim);
     toolRow->addWidget(comboDrive);
     toolRow->addStretch(1);
@@ -260,13 +297,13 @@ QWidget* MainWindow::buildCleanPage()
     auto* tableCard = new QFrame;
     tableCard->setObjectName("card");
     auto* tableCardLayout = new QVBoxLayout(tableCard);
-    tableCardLayout->setContentsMargins(0, 0, 0, 0);
+    tableCardLayout->setContentsMargins(12, 12, 12, 12);
     tableCardLayout->addWidget(tableFile_);
 
     auto* pieCard = new QFrame;
     pieCard->setObjectName("card");
     auto* pieCardLayout = new QVBoxLayout(pieCard);
-    pieCardLayout->setContentsMargins(0, 0, 0, 0);
+    pieCardLayout->setContentsMargins(12, 12, 12, 12);
     pieCardLayout->addWidget(pie_);
 
     auto* splitter = new QSplitter(Qt::Horizontal, this);
@@ -313,7 +350,7 @@ QWidget* MainWindow::buildProcessPage()
     auto* toolCard = new QFrame;
     toolCard->setObjectName("card");
     auto* toolRow = new QHBoxLayout(toolCard);
-    toolRow->setContentsMargins(16, 12, 16, 12);
+    toolRow->setContentsMargins(16, 14, 16, 14);
     toolRow->setSpacing(10);
 
     btnKill    = new QPushButton("结束进程", this);
@@ -324,8 +361,8 @@ QWidget* MainWindow::buildProcessPage()
 
     toolRow->addWidget(btnKill);
     toolRow->addWidget(btnDisable);
-    toolRow->addWidget(chkGuard);
     toolRow->addStretch(1);
+    toolRow->addWidget(chkGuard);
     layout->addWidget(toolCard);
 
     modelProc_ = new ResultModel(this);
@@ -346,7 +383,7 @@ QWidget* MainWindow::buildProcessPage()
     auto* tableCard = new QFrame;
     tableCard->setObjectName("card");
     auto* tableCardLayout = new QVBoxLayout(tableCard);
-    tableCardLayout->setContentsMargins(0, 0, 0, 0);
+    tableCardLayout->setContentsMargins(12, 12, 12, 12);
     tableCardLayout->addWidget(tableProc_);
     layout->addWidget(tableCard, 1);
 
@@ -714,6 +751,49 @@ void MainWindow::appendLog(const QString& message)
     monitorLog_.prepend(QDateTime::currentDateTime().toString("HH:mm:ss ") + message);
     if (monitorLog_.size() > 200) monitorLog_.removeLast();
     statusLabel->setText(message);
+}
+
+bool MainWindow::eventFilter(QObject* obj, QEvent* ev)
+{
+    if (obj == titleBar_) {
+        if (ev->type() == QEvent::MouseButtonPress) {
+            auto* me = static_cast<QMouseEvent*>(ev);
+            if (me->button() == Qt::LeftButton) {
+                dragPos_ = me->globalPosition().toPoint() - frameGeometry().topLeft();
+                return true;
+            }
+        } else if (ev->type() == QEvent::MouseMove) {
+            auto* me = static_cast<QMouseEvent*>(ev);
+            if ((me->buttons() & Qt::LeftButton) && !dragPos_.isNull()) {
+                // 最大化状态下拖动先还原，再按指针位置移动。
+                if (isMaximized()) {
+                    showNormal();
+                    const double ratio = double(me->position().x()) / titleBar_->width();
+                    dragPos_ = QPoint(int(width() * ratio), 0);
+                }
+                move(me->globalPosition().toPoint() - dragPos_);
+                return true;
+            }
+        } else if (ev->type() == QEvent::MouseButtonDblClick) {
+            btnMax_->click();
+            return true;
+        }
+    }
+    return QMainWindow::eventFilter(obj, ev);
+}
+
+void MainWindow::attachCardShadow(QWidget* root)
+{
+    if (!root) return;
+    const auto cards = root->findChildren<QFrame*>();
+    for (QFrame* f : cards) {
+        if (f->objectName() != "card") continue;
+        auto* eff = new QGraphicsDropShadowEffect(f);
+        eff->setBlurRadius(22);
+        eff->setOffset(0, 5);
+        eff->setColor(QColor(28, 46, 63, 30));
+        f->setGraphicsEffect(eff);
+    }
 }
 
 } // namespace dc

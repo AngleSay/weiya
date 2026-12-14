@@ -3,6 +3,7 @@
 #include <QHash>
 #include <QSet>
 #include <QStringList>
+#include <QPoint>
 #include <atomic>
 #include "resultitem.h"
 #include "animatedprogressbar.h"
@@ -59,6 +60,13 @@ private:
     QStringList rootsForSelectedDrive() const;
     void appendLog(const QString& message);
 
+protected:
+    bool eventFilter(QObject* obj, QEvent* ev) override;
+
+private:
+    // 为卡片挂柔和投影（QSS 不支持 box-shadow，统一用图形特效实现浮起感）。
+    void attachCardShadow(QWidget* root);
+
     QHash<SubCategory, QCheckBox*> subChecks_;
 
     // 电脑清理页
@@ -92,6 +100,13 @@ private:
     // 侧栏导航 + 内容堆叠
     QListWidget* nav_   = nullptr;
     QStackedWidget* stack_ = nullptr;
+
+    // 无边框自定义标题栏
+    QFrame* titleBar_  = nullptr;
+    QPushButton* btnMin_   = nullptr;
+    QPushButton* btnMax_   = nullptr;
+    QPushButton* btnClose_ = nullptr;
+    QPoint dragPos_;
 
     bool scanning_ = false;
     std::atomic<int> scanDone_{0};

@@ -46,7 +46,7 @@ void AppPanel::buildUi()
     auto* toolCard = new QFrame;
     toolCard->setObjectName("card");
     auto* toolRow = new QHBoxLayout(toolCard);
-    toolRow->setContentsMargins(16, 12, 16, 12);
+    toolRow->setContentsMargins(16, 14, 16, 14);
     toolRow->setSpacing(10);
 
     editSearch_ = new QLineEdit(this);
@@ -86,7 +86,7 @@ void AppPanel::buildUi()
     auto* tableCard = new QFrame;
     tableCard->setObjectName("card");
     auto* tableCardLayout = new QVBoxLayout(tableCard);
-    tableCardLayout->setContentsMargins(0, 0, 0, 0);
+    tableCardLayout->setContentsMargins(12, 12, 12, 12);
     tableCardLayout->addWidget(table_);
     layout->addWidget(tableCard, 1);
 

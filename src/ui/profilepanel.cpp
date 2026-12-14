@@ -5,6 +5,7 @@
 #include "scanner/protecteddatascanner.h"
 
 #include <QTableView>
+#include <QFrame>
 #include <QPushButton>
 #include <QLabel>
 #include <QVBoxLayout>
@@ -34,8 +35,8 @@ ProfilePanel::ProfilePanel(QWidget* parent) : QWidget(parent)
 void ProfilePanel::buildUi()
 {
     auto* root = new QVBoxLayout(this);
-    root->setContentsMargins(16, 16, 16, 16);
-    root->setSpacing(12);
+    root->setContentsMargins(24, 22, 24, 18);
+    root->setSpacing(14);
 
     hint_ = new QLabel(
         "以下为受保护的个人资料，不会被自动清理；如需删除请手动勾选并确认。", this);
@@ -43,8 +44,11 @@ void ProfilePanel::buildUi()
     hint_->setWordWrap(true);
     root->addWidget(hint_);
 
-    // 工具行
-    auto* tools = new QHBoxLayout;
+    // 工具行（卡片）
+    auto* toolCard = new QFrame;
+    toolCard->setObjectName("card");
+    auto* tools = new QHBoxLayout(toolCard);
+    tools->setContentsMargins(16, 14, 16, 14);
     tools->setSpacing(10);
 
     btnRefresh_ = new QPushButton("刷新", this);
@@ -62,9 +66,9 @@ void ProfilePanel::buildUi()
     tools->addWidget(btnRemove_);
     tools->addStretch(1);
     tools->addWidget(btnExport_);
-    root->addLayout(tools);
+    root->addWidget(toolCard);
 
-    // 表格
+    // 表格（卡片）
     model_ = new ResultModel(this);
     table_ = new QTableView(this);
     table_->setAlternatingRowColors(true);
@@ -79,7 +83,13 @@ void ProfilePanel::buildUi()
     // 个人资料页不需要 PID / 建议列
     table_->hideColumn(1);
     table_->hideColumn(5);
-    root->addWidget(table_, 1);
+
+    auto* tableCard = new QFrame;
+    tableCard->setObjectName("card");
+    auto* tableCardLayout = new QVBoxLayout(tableCard);
+    tableCardLayout->setContentsMargins(12, 12, 12, 12);
+    tableCardLayout->addWidget(table_);
+    root->addWidget(tableCard, 1);
 
     connect(btnRefresh_, &QPushButton::clicked, this, &ProfilePanel::onRefresh);
     connect(btnLocate_, &QPushButton::clicked, this, &ProfilePanel::onLocate);
