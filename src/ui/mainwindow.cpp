@@ -31,6 +31,7 @@
 #include "scanner/regorphanscanner.h"
 #include "scanner/privacytracescanner.h"
 #include "historydialog.h"
+#include "treasurepanel.h"
 
 #include <QApplication>
 #include <QCheckBox>
@@ -199,11 +200,12 @@ void MainWindow::buildUi()
     nav_->setSpacing(2);
     nav_->setIconSize(QSize(17, 17));
     const QStringList navItems = {
-        "电脑清理", "进程与启动", "软件管理", "文件检索", "个人资料", "设置"
+        "电脑清理", "进程与启动", "软件管理", "文件检索", "个人资料", "百宝箱", "设置"
     };
     const QStringList navIcons = {
         ":/icons/clean.svg", ":/icons/process.svg", ":/icons/app.svg",
-        ":/icons/search.svg", ":/icons/profile.svg", ":/icons/settings.svg"
+        ":/icons/search.svg", ":/icons/profile.svg", ":/icons/gift.svg",
+        ":/icons/settings.svg"
     };
     for (int i = 0; i < navItems.size(); ++i) {
         auto* item = new QListWidgetItem(QIcon(navIcons.at(i)), navItems.at(i));
@@ -228,6 +230,8 @@ void MainWindow::buildUi()
     stack_->addWidget(searchPanel_);           // 3 文件检索
     profilePanel_ = new ProfilePanel(this);
     stack_->addWidget(profilePanel_);          // 4 个人资料
+    treasurePanel_ = new TreasurePanel(this);
+    stack_->addWidget(treasurePanel_);         // 5 百宝箱
 
     // 设置页：扫描设置 + 外观 作为内部子标签
     auto* settingsTabs = new QTabWidget(this);
@@ -287,6 +291,23 @@ void MainWindow::buildUi()
     });
 
     refreshDriveCombo();
+
+    // 测试钩子：WEIYA_PAGE=<导航索引>[:<子标签索引>] 启动后直接切到指定页
+    const QString pageSpec = qEnvironmentVariable("WEIYA_PAGE");
+    if (!pageSpec.isEmpty()) {
+        const QStringList parts = pageSpec.split(QLatin1Char(':'));
+        const int nav = parts.value(0).toInt();
+        if (nav >= 0 && nav < nav_->count()) {
+            nav_->setCurrentRow(nav);
+            onNavChanged(nav);
+            if (parts.size() > 1) {
+                if (auto* tabs = qobject_cast<QTabWidget*>(stack_->widget(nav))) {
+                    const int tab = parts.value(1).toInt();
+                    if (tab >= 0 && tab < tabs->count()) tabs->setCurrentIndex(tab);
+                }
+            }
+        }
+    }
 }
 
 QWidget* MainWindow::buildCleanPage()
@@ -580,30 +601,40 @@ QWidget* MainWindow::buildSettingsPage()
 {
     auto* page = new QWidget(this);
     auto* layout = new QVBoxLayout(page);
-    layout->setContentsMargins(24, 22, 24, 18);
+    layout->setContentsMargins(24, 20, 24, 18);
     layout->setSpacing(14);
-
-    auto* title = new QLabel("扫描范围与选项", this);
-    title->setObjectName("pageTitle");
-    layout->addWidget(title);
 
     auto* card = new QFrame;
     card->setObjectName("card");
     auto* cardLayout = new QVBoxLayout(card);
-    cardLayout->setContentsMargins(16, 14, 16, 14);
-    cardLayout->setSpacing(12);
+    cardLayout->setContentsMargins(20, 18, 20, 18);
+    cardLayout->setSpacing(6);
 
     auto* headRow = new QHBoxLayout;
-    auto* subTitle = new QLabel("勾选需要纳入扫描的细分类", this);
+    auto* subTitle = new QLabel("扫描范围与选项", this);
     subTitle->setObjectName("cardTitle");
+    auto* headRight = new QHBoxLayout;
+    headRight->setSpacing(8);
+    auto* hint = new QLabel("取消勾选的分类不参与扫描", this);
+    hint->setObjectName("secondary");
     btnSelectAllSub = new QPushButton("全选/取消", this);
+    btnSelectAllSub->setFixedHeight(32);
+    headRight->addWidget(hint);
+    headRight->addWidget(btnSelectAllSub);
     headRow->addWidget(subTitle);
     headRow->addStretch(1);
-    headRow->addWidget(btnSelectAllSub);
+    headRow->addLayout(headRight);
     cardLayout->addLayout(headRow);
 
+    auto* divider = new QFrame(card);
+    divider->setFrameShape(QFrame::HLine);
+    divider->setStyleSheet("background: #E9F1F7; max-height: 1px; border: none;");
+    cardLayout->addWidget(divider);
+    cardLayout->addSpacing(6);
+
     auto* grid = new QGridLayout;
-    grid->setSpacing(10);
+    grid->setHorizontalSpacing(24);
+    grid->setVerticalSpacing(14);
     int row = 0, col = 0;
     constexpr int kCols = 3;
     for (const SubEntry& entry : kSubEntries) {
@@ -644,6 +675,7 @@ void MainWindow::onScan()
 {
     if (scanning_) return;
     scanning_ = true;
+    setWindowTitle("WeiYa - 正在扫描…");
     btnScan->setEnabled(false);
     btnClean->setEnabled(false);
     btnKill->setEnabled(false);
@@ -672,6 +704,7 @@ void MainWindow::onScan()
         updateProcessEmptyState();
 
         scanning_ = false;
+        setWindowTitle("WeiYa");
         btnScan->setEnabled(true);
         btnClean->setEnabled(true);
         btnKill->setEnabled(true);

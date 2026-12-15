@@ -10,7 +10,7 @@ set(CMAKE_AUTOMOC ON)
 set(CMAKE_AUTOUIC ON)
 set(CMAKE_AUTORCC ON)
 
-find_package(Qt6 REQUIRED COMPONENTS Widgets Concurrent Svg)
+find_package(Qt6 REQUIRED COMPONENTS Widgets Concurrent Svg Network)
 
 set(SOURCES
     src/common/filesystemutil.cpp
@@ -37,6 +37,7 @@ set(SOURCES
     src/cleaner/cleaner.cpp
     src/cleaner/uninstaller.cpp
     src/cleaner/cleanhistory.cpp
+    src/treasure/antirevoke.cpp
     src/ui/main.cpp
     src/ui/mainwindow.cpp
     src/ui/resultmodel.cpp
@@ -51,6 +52,7 @@ set(SOURCES
     src/ui/theme.cpp
     src/ui/piechartwidget.cpp
     src/ui/historydialog.cpp
+    src/ui/treasurepanel.cpp
     src/ui/apptheme.cpp
     src/ui/resources/icons.qrc
 )
@@ -63,10 +65,11 @@ target_include_directories(WeiYa PRIVATE
     src/scanner
     src/indexer
     src/cleaner
+    src/treasure
     src/ui
 )
 
-target_link_libraries(WeiYa PRIVATE Qt6::Widgets Qt6::Concurrent Qt6::Svg)
+target_link_libraries(WeiYa PRIVATE Qt6::Widgets Qt6::Concurrent Qt6::Svg Qt6::Network)
 
 # Windows 专属库：进程内存信息、快捷方式解析、COM、文件版本信息、COM GUID
 if(WIN32)

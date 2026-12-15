@@ -8,6 +8,7 @@
 #include <QJsonObject>
 #include <QSet>
 #include <QTextStream>
+#include <QTimer>
 #include "mainwindow.h"
 #include "apptheme.h"
 #include "theme.h"
@@ -233,6 +234,8 @@ int main(int argc, char* argv[])
     parser.addOption({{"o", "out"}, "同时把输出写入文件", "file"});
     parser.addOption(QCommandLineOption(QStringList{"subs"},
                                         "细分类列表（逗号分隔的显示名，覆盖默认集）", "list"));
+    parser.addOption(QCommandLineOption(QStringList{"auto-scan"},
+                                        "GUI 启动后自动执行一次扫描"));
     parser.process(app);
 
     const bool cliMode = parser.isSet("scan") || parser.isSet("clean");
@@ -253,5 +256,13 @@ int main(int argc, char* argv[])
 
     dc::MainWindow window;
     window.show();
+
+    // 隐藏参数：启动后自动执行一次扫描（用于演示与界面验证）
+    if (parser.isSet("auto-scan")) {
+        QTimer::singleShot(800, &window, [&window] {
+            QMetaObject::invokeMethod(&window, "onScan");
+        });
+    }
+
     return app.exec();
 }

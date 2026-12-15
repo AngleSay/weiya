@@ -25,6 +25,7 @@ namespace dc {
 class ResultModel;
 class PieChartWidget;
 class ProfilePanel;
+class TreasurePanel;
 class SearchPanel;
 class AppPanel;
 class AppearancePanel;
@@ -102,6 +103,7 @@ private:
     ResultModel* modelFile_ = nullptr;
     ResultModel* modelProc_ = nullptr;
     ProfilePanel* profilePanel_ = nullptr;
+    TreasurePanel* treasurePanel_ = nullptr;
     SearchPanel* searchPanel_ = nullptr;
     AppPanel* appPanel_ = nullptr;
     AppearancePanel* appearancePanel_ = nullptr;

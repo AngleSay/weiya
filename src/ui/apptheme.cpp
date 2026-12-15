@@ -254,6 +254,54 @@ QPushButton#titleBtn:focus, QPushButton#titleClose:focus { outline: none; border
 QMenuBar { background: transparent; border: none; }
 QMenuBar::item { background: transparent; color: #1C2E3F; }
 
+/* ============ 设置页标签栏：胶囊式页签（左对齐、悬浮浅底、选中白底主题色字） ============ */
+QTabWidget#settingsTabs { background: transparent; border: none; }
+QTabWidget#settingsTabs::pane {
+    background: transparent;
+    border: none;
+    top: -1px;
+}
+QTabWidget#settingsTabs QTabBar::tab {
+    background: transparent;
+    color: #6B7D90;
+    padding: 9px 22px;
+    margin: 6px 3px;
+    border: none;
+    border-radius: 10px;
+    font-size: 13px;
+}
+QTabWidget#settingsTabs QTabBar::tab:hover {
+    background-color: #EAF4FC;
+    color: #1C2E3F;
+}
+QTabWidget#settingsTabs QTabBar::tab:selected {
+    background-color: #FFFFFF;
+    color: %1;
+    font-weight: 600;
+}
+QTabBar::scroller { width: 0; }
+
+/* 分段控制器（背景模式切换） */
+QFrame#segmented {
+    background-color: #EEF3F9;
+    border-radius: 10px;
+    padding: 3px;
+}
+QFrame#segmented QPushButton {
+    background: transparent;
+    border: none;
+    border-radius: 8px;
+    padding: 6px 22px;
+    color: #6B7D90;
+    font-weight: 500;
+}
+QFrame#segmented QPushButton:checked {
+    background-color: #FFFFFF;
+    color: #1C2E3F;
+    font-weight: 600;
+}
+QFrame#segmented QPushButton:checked:hover { background-color: #FFFFFF; }
+
 /* ============ 设置页标签栏 ============ */
 QTabWidget#settingsTabs::pane { border: none; background: transparent; }
 QTabWidget#settingsTabs QTabBar::tab {

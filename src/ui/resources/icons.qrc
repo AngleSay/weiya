@@ -8,5 +8,6 @@
         <file>icons/profile.svg</file>
         <file>icons/settings.svg</file>
         <file>icons/theme.svg</file>
+        <file>icons/gift.svg</file>
     </qresource>
 </RCC>
