@@ -51,6 +51,7 @@
 #include <QHBoxLayout>
 #include <QGridLayout>
 #include <QSplitter>
+#include <QScrollArea>
 #include <QMessageBox>
 #include <QHeaderView>
 #include <QDateTime>
@@ -68,28 +69,6 @@
 #include <QTabWidget>
 
 namespace dc {
-
-namespace {
-
-// 读取 qrc 中的白色描边 SVG，替换为主题色后渲染为位图（用于白色背景上的空态图标）
-QPixmap tintedIcon(const QString& resPath, const QColor& color, const QSize& size)
-{
-    QFile f(resPath);
-    if (!f.open(QIODevice::ReadOnly)) return {};
-    QByteArray svg = f.readAll();
-    f.close();
-    svg.replace("#FFFFFF", color.name().toLatin1());
-    QSvgRenderer renderer(svg);
-    if (!renderer.isValid()) return {};
-    QPixmap pm(size);
-    pm.fill(Qt::transparent);
-    QPainter painter(&pm);
-    renderer.render(&painter);
-    painter.end();
-    return pm;
-}
-
-} // namespace
 
 // 细分类展示顺序与默认勾选
 static const struct SubEntry {
@@ -175,7 +154,8 @@ void MainWindow::buildUi()
         if (isMaximized()) { showNormal(); btnMax_->setText("▢"); }
         else { showMaximized(); btnMax_->setText("❐"); }
     });
-    titleBar_->installEventFilter(this);
+    // 标题栏作为无边框窗口的拖动手柄（窗口级鼠标事件识别）
+    titleBar_->setProperty("dragHandle", true);
 
     // ---- 左侧导航栏（菜单）----
     auto* sideWidget = new QWidget(this);
@@ -191,6 +171,7 @@ void MainWindow::buildUi()
     auto* sideBrand = new RainbowTitleLabel("WeiYa", sideWidget);
     sideBrand->setObjectName("sideBrand");
     sideBrand->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Preferred);
+    sideBrand->setProperty("dragHandle", true);   // 品牌区同样可拖动窗口
     sideLayout->addWidget(sideBrand);
 
     nav_ = new QListWidget(sideWidget);
@@ -231,7 +212,13 @@ void MainWindow::buildUi()
     profilePanel_ = new ProfilePanel(this);
     stack_->addWidget(profilePanel_);          // 4 个人资料
     treasurePanel_ = new TreasurePanel(this);
-    stack_->addWidget(treasurePanel_);         // 5 百宝箱
+    auto* treasureScroll = new QScrollArea(this);
+    treasureScroll->setObjectName("pageScroll");
+    treasureScroll->setWidget(treasurePanel_);
+    treasureScroll->setWidgetResizable(true);
+    treasureScroll->setFrameShape(QFrame::NoFrame);
+    treasureScroll->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+    stack_->addWidget(treasureScroll);         // 5 百宝箱
 
     // 设置页：扫描设置 + 外观 作为内部子标签
     auto* settingsTabs = new QTabWidget(this);
@@ -424,7 +411,7 @@ QWidget* MainWindow::buildCleanPage()
             "background-color: rgba(%1, %2, %3, 0.10);"
             "border-radius: 48px;")
                 .arg(pc.red()).arg(pc.green()).arg(pc.blue()));
-        emptyBadge->setPixmap(tintedIcon(":/icons/clean.svg", pc, QSize(42, 42)));
+        emptyBadge->setPixmap(tintedSvgIcon(":/icons/clean.svg", pc, QSize(42, 42)));
     }
     auto* emptyTitle = new QLabel("尚未扫描", emptyState_);
     emptyTitle->setObjectName("emptyTitle");
@@ -570,7 +557,7 @@ QWidget* MainWindow::buildProcessPage()
             "background-color: rgba(%1, %2, %3, 0.10);"
             "border-radius: 48px;")
                 .arg(pc.red()).arg(pc.green()).arg(pc.blue()));
-        emptyBadge->setPixmap(tintedIcon(":/icons/process.svg", pc, QSize(42, 42)));
+        emptyBadge->setPixmap(tintedSvgIcon(":/icons/process.svg", pc, QSize(42, 42)));
     }
     auto* emptyTitle = new QLabel("暂无进程数据", procEmptyState_);
     emptyTitle->setObjectName("emptyTitle");
@@ -1062,33 +1049,60 @@ void MainWindow::appendLog(const QString& message)
     statusLabel->setText(message);
 }
 
-bool MainWindow::eventFilter(QObject* obj, QEvent* ev)
+bool MainWindow::isDragHandle(QWidget* w) const
 {
-    if (obj == titleBar_) {
-        if (ev->type() == QEvent::MouseButtonPress) {
-            auto* me = static_cast<QMouseEvent*>(ev);
-            if (me->button() == Qt::LeftButton) {
-                dragPos_ = me->globalPosition().toPoint() - frameGeometry().topLeft();
-                return true;
-            }
-        } else if (ev->type() == QEvent::MouseMove) {
-            auto* me = static_cast<QMouseEvent*>(ev);
-            if ((me->buttons() & Qt::LeftButton) && !dragPos_.isNull()) {
-                // 最大化状态下拖动先还原，再按指针位置移动。
-                if (isMaximized()) {
-                    showNormal();
-                    const double ratio = double(me->position().x()) / titleBar_->width();
-                    dragPos_ = QPoint(int(width() * ratio), 0);
-                }
-                move(me->globalPosition().toPoint() - dragPos_);
-                return true;
-            }
-        } else if (ev->type() == QEvent::MouseButtonDblClick) {
-            btnMax_->click();
-            return true;
+    while (w) {
+        // 窗口控制按钮不参与拖动
+        if (qobject_cast<QPushButton*>(w)) return false;
+        if (w->property("dragHandle").toBool()) return true;
+        w = w->parentWidget();
+    }
+    return false;
+}
+
+void MainWindow::mousePressEvent(QMouseEvent* ev)
+{
+    if (ev->button() == Qt::LeftButton) {
+        QWidget* w = childAt(ev->position().toPoint());
+        if (isDragHandle(w)) {
+            dragActive_ = true;
+            dragPos_ = ev->globalPosition().toPoint() - frameGeometry().topLeft();
+            ev->accept();
+            return;
         }
     }
-    return QMainWindow::eventFilter(obj, ev);
+    QMainWindow::mousePressEvent(ev);
+}
+
+void MainWindow::mouseMoveEvent(QMouseEvent* ev)
+{
+    if (dragActive_ && (ev->buttons() & Qt::LeftButton)) {
+        // 最大化状态下拖动先还原，再按指针位置移动。
+        if (isMaximized()) {
+            showNormal();
+            const double ratio = ev->position().x() / double(width());
+            dragPos_ = QPoint(int(width() * ratio), 0);
+        }
+        move(ev->globalPosition().toPoint() - dragPos_);
+        ev->accept();
+        return;
+    }
+    QMainWindow::mouseMoveEvent(ev);
+}
+
+void MainWindow::mouseReleaseEvent(QMouseEvent* ev)
+{
+    dragActive_ = false;
+    QMainWindow::mouseReleaseEvent(ev);
+}
+
+void MainWindow::mouseDoubleClickEvent(QMouseEvent* ev)
+{
+    if (ev->button() == Qt::LeftButton && isDragHandle(childAt(ev->position().toPoint()))) {
+        btnMax_->click();
+        return;
+    }
+    QMainWindow::mouseDoubleClickEvent(ev);
 }
 
 void MainWindow::attachCardShadow(QWidget* root)

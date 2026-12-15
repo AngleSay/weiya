@@ -9,5 +9,7 @@
         <file>icons/settings.svg</file>
         <file>icons/theme.svg</file>
         <file>icons/gift.svg</file>
+        <file>icons/shield.svg</file>
+        <file>icons/phone.svg</file>
     </qresource>
 </RCC>

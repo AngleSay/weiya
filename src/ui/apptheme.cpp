@@ -4,8 +4,28 @@
 #include <QApplication>
 #include <QFont>
 #include <QStringList>
+#include <QFile>
+#include <QPainter>
+#include <QSvgRenderer>
 
 namespace dc {
+
+QPixmap tintedSvgIcon(const QString& resPath, const QColor& color, const QSize& size)
+{
+    QFile f(resPath);
+    if (!f.open(QIODevice::ReadOnly)) return {};
+    QByteArray svg = f.readAll();
+    f.close();
+    svg.replace("#FFFFFF", color.name().toLatin1());
+    QSvgRenderer renderer(svg);
+    if (!renderer.isValid()) return {};
+    QPixmap pm(size);
+    pm.fill(Qt::transparent);
+    QPainter painter(&pm);
+    renderer.render(&painter);
+    painter.end();
+    return pm;
+}
 
 QString buildStyleSheet(const ThemeConfig& cfg)
 {
@@ -23,7 +43,7 @@ QWidget {
     font-size: 13px;
 }
 QLabel { background: transparent; }
-QWidget#bodyRoot, QStackedWidget#stackRoot, QWidget#pageRoot { background: transparent; }
+QWidget#bodyRoot, QStackedWidget#stackRoot, QWidget#pageRoot, QScrollArea#pageScroll { background: transparent; border: none; }
 
 /* ============ 卡片：白底 + 柔和投影（阴影由 GraphicsEffect 挂载） ============ */
 QFrame#card {

@@ -43,4 +43,9 @@ bool isSystemProtectedDir(const QString& path);
 // 以及 Public 下的同名目录）。这类目录即使为空也属于系统占位，不应作为垃圾删除。
 bool isKnownShellDir(const QString& path);
 
+// 微信（含 4.x）数据根目录列表：读取 %APPDATA%\Tencent\xwechat\config\*.ini
+// 记录的自定义数据目录（文件内容即数据根路径），并以用户 Documents 兜底。
+// 返回去重后的根目录（其下应存在 xwechat_files / WeChat Files），结果缓存。
+QStringList weChatDataRoots();
+
 } // namespace dc::fsutil

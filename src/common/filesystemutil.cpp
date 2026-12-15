@@ -5,6 +5,7 @@
 #include <QFileInfoList>
 #include <QDirIterator>
 #include <QRegularExpression>
+#include <QSet>
 
 #ifdef _WIN32
 #ifndef _WIN32_DCOM
@@ -197,6 +198,36 @@ bool isKnownShellDir(const QString& path)
 #else
     Q_UNUSED(path);
     return false;
+#endif
+}
+
+QStringList weChatDataRoots()
+{
+#ifdef _WIN32
+    static const QStringList roots = [] {
+        QSet<QString> out;
+        const QString appData = QString::fromLocal8Bit(qgetenv("APPDATA"));
+        const QDir cfgDir(appData + QStringLiteral("\\Tencent\\xwechat\\config"));
+        if (cfgDir.exists()) {
+            const QFileInfoList inis = cfgDir.entryInfoList(
+                QStringList{QStringLiteral("*.ini")}, QDir::Files);
+            for (const QFileInfo& fi : inis) {
+                QFile f(fi.absoluteFilePath());
+                if (!f.open(QIODevice::ReadOnly)) continue;
+                // 文件内容即微信数据根路径（可能带尾部空字节）
+                QString path = QString::fromLocal8Bit(f.readAll());
+                path.remove(QLatin1Char('\0'));
+                path = path.trimmed();
+                if (path.contains(QLatin1Char('\\')) && QDir(path).exists()) out << path;
+            }
+        }
+        const QString docs = QDir::homePath() + QStringLiteral("/Documents");
+        if (QDir(docs).exists()) out << docs;
+        return out.values();
+    }();
+    return roots;
+#else
+    return {};
 #endif
 }
 

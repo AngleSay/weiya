@@ -19,6 +19,7 @@ class QTimer;
 class QListWidget;
 class QStackedWidget;
 class QFrame;
+class QMouseEvent;
 
 namespace dc {
 
@@ -67,11 +68,16 @@ private:
     void appendLog(const QString& message);
 
 protected:
-    bool eventFilter(QObject* obj, QEvent* ev) override;
+    void mousePressEvent(QMouseEvent* ev) override;
+    void mouseMoveEvent(QMouseEvent* ev) override;
+    void mouseReleaseEvent(QMouseEvent* ev) override;
+    void mouseDoubleClickEvent(QMouseEvent* ev) override;
 
 private:
     // 为卡片挂柔和投影（QSS 不支持 box-shadow，统一用图形特效实现浮起感）。
     void attachCardShadow(QWidget* root);
+    // 判断按下位置是否位于可拖动手柄（标题栏 / 品牌区），按钮除外
+    bool isDragHandle(QWidget* w) const;
 
     QHash<SubCategory, QCheckBox*> subChecks_;
 
@@ -121,6 +127,7 @@ private:
     QPushButton* btnMax_   = nullptr;
     QPushButton* btnClose_ = nullptr;
     QPoint dragPos_;
+    bool dragActive_ = false;
 
     bool scanning_ = false;
     std::atomic<int> scanDone_{0};

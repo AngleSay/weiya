@@ -147,10 +147,12 @@ void ProfileScanner::scan(QList<ResultItem>& out, ProgressCb cb)
     addBrowserProfile(local + "\\Google\\Chrome\\User Data", "Chrome", out);
     addBrowserProfile(local + "\\Microsoft\\Edge\\User Data", "Edge", out);
 
-    // 聊天记录：微信（旧版 / 4.0）、QQ
-    addChatAccounts(home + "\\Documents\\WeChat Files",    "微信", out);
-    addChatAccounts(home + "\\Documents\\xwechat_files",  "微信", out);
-    addChatAccounts(home + "\\Documents\\Tencent Files",   "QQ",   out);
+    // 聊天记录：微信（旧版 / 4.0，支持自定义数据目录）、QQ
+    for (const QString& root : fsutil::weChatDataRoots()) {
+        addChatAccounts(QDir(root).absoluteFilePath("WeChat Files"),  "微信", out);
+        addChatAccounts(QDir(root).absoluteFilePath("xwechat_files"), "微信", out);
+        addChatAccounts(QDir(root).absoluteFilePath("Tencent Files"), "QQ",   out);
+    }
 
     // 工作文档
     addDocs({home + "\\Documents", home + "\\Downloads"}, docTopN_, out);
