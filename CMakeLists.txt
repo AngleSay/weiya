@@ -39,6 +39,7 @@ set(SOURCES
     src/cleaner/cleanhistory.cpp
     src/treasure/antirevoke.cpp
     src/treasure/phonegenerator.cpp
+    src/treasure/idcardgenerator.cpp
     src/ui/main.cpp
     src/ui/mainwindow.cpp
     src/ui/resultmodel.cpp
@@ -56,6 +57,7 @@ set(SOURCES
     src/ui/treasurepanel.cpp
     src/ui/antirevokewidget.cpp
     src/ui/phonegeneratorwidget.cpp
+    src/ui/idcardgeneratorwidget.cpp
     src/ui/apptheme.cpp
     src/ui/resources/icons.qrc
 )

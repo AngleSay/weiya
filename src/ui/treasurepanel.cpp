@@ -2,6 +2,7 @@
 
 #include "antirevokewidget.h"
 #include "phonegeneratorwidget.h"
+#include "idcardgeneratorwidget.h"
 #include "apptheme.h"
 #include "theme.h"
 
@@ -134,6 +135,9 @@ void TreasurePanel::buildUi()
         { QStringLiteral("phonegen"), QStringLiteral("手机号生成器"),
           QStringLiteral("按移动 / 联通 / 电信 / 广电号段随机生成 11 位占位手机号，支持批量去重与导出"),
           QStringLiteral(":/icons/phone.svg"), QString() },
+        { QStringLiteral("idgen"), QStringLiteral("身份证生成器"),
+          QStringLiteral("按省份 / 出生日期 / 性别规则随机生成 18 位占位身份证号（含校验位），支持批量去重与导出"),
+          QStringLiteral(":/icons/idcard.svg"), QString() },
     };
     for (const FeatureCard& f : features) {
         QWidget* card = buildFeatureCard(f);
@@ -227,6 +231,7 @@ void TreasurePanel::openFeature(const QString& key)
 
     const QString title = key == QStringLiteral("antirevoke") ? QStringLiteral("消息防撤回")
                         : key == QStringLiteral("phonegen")  ? QStringLiteral("手机号生成器")
+                        : key == QStringLiteral("idgen")     ? QStringLiteral("身份证生成器")
                         : key;
     auto* dialog = new QDialog(this);
     dialog->setWindowTitle(title);
@@ -302,6 +307,9 @@ QWidget* TreasurePanel::createFeatureWidget(const QString& key, QWidget* parent)
     }
     if (key == QStringLiteral("phonegen")) {
         return new PhoneGeneratorWidget(parent);
+    }
+    if (key == QStringLiteral("idgen")) {
+        return new IdCardGeneratorWidget(parent);
     }
     auto* placeholder = new QLabel(QStringLiteral("功能开发中：%1").arg(key), parent);
     placeholder->setAlignment(Qt::AlignCenter);

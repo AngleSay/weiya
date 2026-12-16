@@ -11,5 +11,6 @@
         <file>icons/gift.svg</file>
         <file>icons/shield.svg</file>
         <file>icons/phone.svg</file>
+        <file>icons/idcard.svg</file>
     </qresource>
 </RCC>
