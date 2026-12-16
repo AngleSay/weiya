@@ -4,6 +4,8 @@
 #include <QDateTime>
 #include <QFile>
 #include <QFileDialog>
+#include <QFileInfo>
+#include <QFont>
 #include <QHBoxLayout>
 #include <QHeaderView>
 #include <QInputDialog>
@@ -167,6 +169,11 @@ void HostsManagerWidget::buildUi()
     urlRow->addWidget(urlEdit_, 1);
     urlRow->addWidget(btnRefreshRemote_);
     rightCol->addLayout(urlRow);
+
+    remoteInfoLabel_ = new QLabel(this);
+    remoteInfoLabel_->setObjectName("secondary");
+    remoteInfoLabel_->setVisible(false);
+    rightCol->addWidget(remoteInfoLabel_);
 
     auto* autoRow = new QHBoxLayout;
     autoRow->setSpacing(8);
@@ -358,6 +365,24 @@ void HostsManagerWidget::reloadEntryTable()
     autoRefreshCheck_->setEnabled(s.remote);
     refreshSpin_->setEnabled(s.remote);
 
+    if (s.remote) {
+        remoteInfoLabel_->setVisible(true);
+        if (s.lastFetchedMs > 0) {
+            remoteInfoLabel_->setText(QStringLiteral("上次拉取：%1")
+                .arg(QDateTime::fromMSecsSinceEpoch(s.lastFetchedMs)
+                         .toString(QStringLiteral("yyyy-MM-dd HH:mm"))));
+        } else {
+            remoteInfoLabel_->setText(QStringLiteral("尚未拉取，点击「刷新远程」获取规则"));
+        }
+    } else {
+        remoteInfoLabel_->setVisible(false);
+    }
+
+    // 语法着色：IP 蓝、域名绿、注释灰斜体；纯注释行整体弱化；未启用条目淡化
+    const QColor ipColor("#1296DB");
+    const QColor hostColor("#0E9F6E");
+    const QColor commentColor("#8496A9");
+    const QColor disabledColor("#AAB7C4");
     for (const auto& e : s.entries) {
         const int r = entryTable_->rowCount();
         entryTable_->insertRow(r);
@@ -365,9 +390,26 @@ void HostsManagerWidget::reloadEntryTable()
         chk->setFlags(Qt::ItemIsSelectable | Qt::ItemIsEnabled | Qt::ItemIsUserCheckable);
         chk->setCheckState(e.enabled ? Qt::Checked : Qt::Unchecked);
         entryTable_->setItem(r, 0, chk);
-        entryTable_->setItem(r, 1, new QTableWidgetItem(e.ip));
-        entryTable_->setItem(r, 2, new QTableWidgetItem(e.host));
-        entryTable_->setItem(r, 3, new QTableWidgetItem(e.comment));
+
+        const bool isCommentLine = e.ip.isEmpty() && e.host.isEmpty();
+        const QColor fade = e.enabled ? QColor() : disabledColor;
+
+        auto* ipItem = new QTableWidgetItem(e.ip);
+        if (isCommentLine) { ipItem->setForeground(commentColor); }
+        else { ipItem->setForeground(fade.isValid() ? fade : ipColor); }
+        if (isCommentLine) { QFont f = ipItem->font(); f.setItalic(true); ipItem->setFont(f); }
+        entryTable_->setItem(r, 1, ipItem);
+
+        auto* hostItem = new QTableWidgetItem(e.host);
+        if (isCommentLine) { hostItem->setForeground(commentColor); }
+        else { hostItem->setForeground(fade.isValid() ? fade : hostColor); }
+        if (isCommentLine) { QFont f = hostItem->font(); f.setItalic(true); hostItem->setFont(f); }
+        entryTable_->setItem(r, 2, hostItem);
+
+        auto* commentItem = new QTableWidgetItem(e.comment);
+        commentItem->setForeground(commentColor);
+        QFont cf = commentItem->font(); cf.setItalic(true); commentItem->setFont(cf);
+        entryTable_->setItem(r, 3, commentItem);
     }
     entryTable_->blockSignals(false);
 }
@@ -662,29 +704,52 @@ void HostsManagerWidget::onExport()
 void HostsManagerWidget::onImport()
 {
     const QString path = QFileDialog::getOpenFileName(
-        this, "导入方案", QString(), "JSON 文件 (*.json)");
+        this, "导入方案", QString(),
+        QStringLiteral("方案 JSON (*.json);;Hosts 文本 (*.txt *.hosts)"));
     if (path.isEmpty()) return;
     QFile f(path);
     if (!f.open(QIODevice::ReadOnly)) {
         QMessageBox::warning(this, "导入失败", f.errorString());
         return;
     }
-    QString err;
-    QList<treasure::HostScheme> incoming;
-    if (!treasure::schemesFromJson(QString::fromUtf8(f.readAll()), incoming, &err)) {
-        QMessageBox::warning(this, "导入失败", err);
-        return;
-    }
+    const QString text = QString::fromUtf8(f.readAll());
     f.close();
 
-    QSet<QString> ids;
-    for (const auto& s : schemes_) ids.insert(s.id);
-    for (auto& s : incoming) {
-        if (ids.contains(s.id)) s.id = treasure::generateSchemeId();
-        schemes_.append(s);
+    // 优先按方案 JSON 解析
+    QString err;
+    QList<treasure::HostScheme> incoming;
+    if (treasure::schemesFromJson(text, incoming, &err) && !incoming.isEmpty()) {
+        QSet<QString> ids;
+        for (const auto& s : schemes_) ids.insert(s.id);
+        for (auto& s : incoming) {
+            if (ids.contains(s.id)) s.id = treasure::generateSchemeId();
+            schemes_.append(s);
+        }
+        reloadSchemeList();
+        setStatus(QStringLiteral("已导入 %1 套方案").arg(incoming.size()));
+        return;
     }
+
+    // 非 JSON：按 hosts 文本解析，规则追加到当前选中方案
+    QList<treasure::HostEntry> entries;
+    treasure::parseHostsText(text, entries);
+    if (entries.isEmpty()) {
+        QMessageBox::warning(this, "导入失败", "文件内容无法识别为方案 JSON 或 hosts 规则。");
+        return;
+    }
+    int idx = currentSchemeIndex();
+    if (idx < 0) {
+        treasure::HostScheme s;
+        s.id = treasure::generateSchemeId();
+        s.name = QFileInfo(path).baseName();
+        s.remote = false;
+        s.enabled = true;
+        schemes_.append(s);
+        idx = schemes_.size() - 1;
+    }
+    schemes_[idx].entries.append(entries);
     reloadSchemeList();
-    setStatus(QStringLiteral("已导入 %1 套方案").arg(incoming.size()));
+    setStatus(QStringLiteral("已向当前方案追加 %1 条规则").arg(entries.size()));
 }
 
 void HostsManagerWidget::onPreviewToggle()

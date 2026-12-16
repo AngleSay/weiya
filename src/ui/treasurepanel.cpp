@@ -86,6 +86,52 @@ protected:
     }
 };
 
+// 无边框功能弹窗：去掉系统标题栏，由顶部手柄条拖动移动，保留关闭按钮
+class FeatureDialog : public QDialog {
+    Q_OBJECT
+public:
+    explicit FeatureDialog(QWidget* parent = nullptr) : QDialog(parent)
+    {
+        setWindowFlags(Qt::FramelessWindowHint);
+    }
+    void setDragHandle(QWidget* h) { handle_ = h; }
+protected:
+    void mousePressEvent(QMouseEvent* e) override
+    {
+        if (e->button() == Qt::LeftButton) {
+            // 点在按钮上不参与拖动
+            if (QWidget* w = childAt(e->position().toPoint())) {
+                if (qobject_cast<QPushButton*>(w)) { QDialog::mousePressEvent(e); return; }
+            }
+            if (handle_ && handle_->geometry().contains(e->position().toPoint())) {
+                dragActive_ = true;
+                dragPos_ = e->globalPosition().toPoint() - frameGeometry().topLeft();
+                e->accept();
+                return;
+            }
+        }
+        QDialog::mousePressEvent(e);
+    }
+    void mouseMoveEvent(QMouseEvent* e) override
+    {
+        if (dragActive_ && (e->buttons() & Qt::LeftButton)) {
+            move(e->globalPosition().toPoint() - dragPos_);
+            e->accept();
+            return;
+        }
+        QDialog::mouseMoveEvent(e);
+    }
+    void mouseReleaseEvent(QMouseEvent* e) override
+    {
+        dragActive_ = false;
+        QDialog::mouseReleaseEvent(e);
+    }
+private:
+    QWidget* handle_ = nullptr;
+    bool dragActive_ = false;
+    QPoint dragPos_;
+};
+
 } // namespace
 
 TreasurePanel::TreasurePanel(QWidget* parent) : QWidget(parent)
@@ -238,7 +284,7 @@ void TreasurePanel::openFeature(const QString& key)
                         : key == QStringLiteral("idgen")     ? QStringLiteral("身份证生成器")
                         : key == QStringLiteral("hosts")     ? QStringLiteral("Hosts 管理")
                         : key;
-    auto* dialog = new QDialog(this);
+    auto* dialog = new FeatureDialog(this);
     dialog->setWindowTitle(title);
     dialog->setMinimumSize(980, 660);
     dialog->resize(1000, 680);
@@ -247,22 +293,20 @@ void TreasurePanel::openFeature(const QString& key)
     dlgLayout->setContentsMargins(0, 0, 0, 0);
     dlgLayout->setSpacing(0);
 
-    // 弹窗头部：标题 + 关闭按钮
+    // 弹窗头部：仅保留关闭按钮，不再显示标题小标题；整条作为拖动手柄
     auto* head = new QFrame(dialog);
     head->setStyleSheet("background: #FFFFFF; border-bottom: 1px solid #E6EFF6;");
-    head->setFixedHeight(52);
+    head->setFixedHeight(40);
     auto* headLayout = new QHBoxLayout(head);
-    headLayout->setContentsMargins(20, 0, 12, 0);
-    auto* dlgTitle = new QLabel(title, head);
-    dlgTitle->setStyleSheet("background: transparent; color: #16283A; font-size: 16px; font-weight: 700;");
+    headLayout->setContentsMargins(12, 0, 12, 0);
     auto* btnClose = new QPushButton("✕", head);
     btnClose->setObjectName("titleBtn");
     btnClose->setFixedSize(36, 30);
     btnClose->setCursor(Qt::PointingHandCursor);
     connect(btnClose, &QPushButton::clicked, dialog, &QDialog::close);
-    headLayout->addWidget(dlgTitle);
     headLayout->addStretch(1);
     headLayout->addWidget(btnClose);
+    dialog->setDragHandle(head);
     dlgLayout->addWidget(head);
 
     QWidget* body = createFeatureWidget(key, dialog);

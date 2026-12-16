@@ -81,6 +81,7 @@ private:
     QPushButton* btnRefreshRemote_ = nullptr;
     QPlainTextEdit* preview_ = nullptr;
     QLabel* statusLabel_ = nullptr;
+    QLabel* remoteInfoLabel_ = nullptr;
     QTimer* refreshTimer_ = nullptr;
 
     QNetworkAccessManager* nam_ = nullptr;
