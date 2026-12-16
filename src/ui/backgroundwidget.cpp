@@ -64,9 +64,9 @@ void BackgroundWidget::paintEvent(QPaintEvent* ev)
         const int y = (ws.height() - sp.height()) / 2;
         p.drawPixmap(x, y, sp);
 
-        // 浅色半透明蒙层：保留背景图质感，同时保证页面标题/文字对比清晰
+        // 深色半透明蒙层：压暗背景图，保证页面标题/白字在任何图上对比清晰
         QColor veil(cfg_.bgColor);
-        veil.setAlpha(178);
+        veil.setAlpha(205);
         p.fillRect(rect(), veil);
     }
 }

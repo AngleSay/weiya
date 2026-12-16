@@ -109,6 +109,11 @@ void HostsManagerWidget::buildUi()
     schemeList_->setDropIndicatorShown(true);
     schemeList_->setDragDropMode(QAbstractItemView::InternalMove);
     schemeList_->setSelectionMode(QAbstractItemView::SingleSelection);
+    schemeList_->setStyleSheet(
+        "QTreeWidget { background-color: #1A232E; border: none; border-radius: 12px; color: #EDF2F7; }"
+        "QTreeWidget::item { padding: 6px 8px; border-radius: 8px; outline: none; }"
+        "QTreeWidget::item:focus { outline: none; }"
+        "QTreeWidget::item:selected { background: rgba(43,139,132,0.26); outline: none; }");
     leftCol->addWidget(schemeList_, 1);
 
     auto* schemeBtns = new QHBoxLayout;
@@ -195,6 +200,10 @@ void HostsManagerWidget::buildUi()
     entryTable_->horizontalHeader()->setSectionResizeMode(2, QHeaderView::Stretch);
     entryTable_->setSelectionBehavior(QAbstractItemView::SelectRows);
     entryTable_->verticalHeader()->setVisible(false);
+    entryTable_->setStyleSheet(
+        "QTableWidget { background-color: #1A232E; border: none; border-radius: 12px; color: #EDF2F7; gridline-color: rgba(255,255,255,0.06); }"
+        "QTableWidget::item { padding: 8px 12px; }"
+        "QTableWidget::item:selected { background: rgba(43,139,132,0.26); }");
     rightCol->addWidget(entryTable_, 1);
 
     auto* entryBtns = new QHBoxLayout;
@@ -213,6 +222,7 @@ void HostsManagerWidget::buildUi()
     preview_ = new QPlainTextEdit(this);
     preview_->setReadOnly(true);
     preview_->setMaximumHeight(150);
+    preview_->setStyleSheet("QPlainTextEdit { background-color: #151E27; border: 1px solid rgba(255,255,255,0.12); border-radius: 10px; color: #EDF2F7; }");
     preview_->setVisible(false);
     rightCol->addWidget(preview_);
 
@@ -381,7 +391,7 @@ void HostsManagerWidget::reloadEntryTable()
     // 语法着色：IP 蓝、域名绿、注释灰斜体；纯注释行整体弱化；未启用条目淡化
     const QColor ipColor("#1296DB");
     const QColor hostColor("#0E9F6E");
-    const QColor commentColor("#8496A9");
+    const QColor commentColor("#93A5B6");
     const QColor disabledColor("#AAB7C4");
     for (const auto& e : s.entries) {
         const int r = entryTable_->rowCount();
@@ -832,7 +842,7 @@ void HostsManagerWidget::setStatus(const QString& text, bool ok)
 {
     statusLabel_->setText(text);
     statusLabel_->setStyleSheet(ok
-        ? "color:#6B7D90; background:transparent;"
+        ? "color:#A9BAC9; background:transparent;"
         : "color:#D9534F; background:transparent;");
 }
 

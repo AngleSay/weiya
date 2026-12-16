@@ -388,7 +388,7 @@ QWidget* MainWindow::buildCleanPage()
     // 文件类条目无 PID，隐藏 PID 列，避免无意义占位。
     tableFile_->setColumnHidden(ResultModel::Pid, true);
     // 路径 / 说明为辅助信息，用弱化色渲染，突出名称列
-    auto* muted = new MutedTextDelegate(QColor("#8496A9"), tableFile_);
+    auto* muted = new MutedTextDelegate(QColor("#93A5B6"), tableFile_);
     tableFile_->setItemDelegateForColumn(ResultModel::Path, muted);
     tableFile_->setItemDelegateForColumn(ResultModel::Desc, muted);
     tableFile_->setColumnWidth(ResultModel::Check, 46);
@@ -538,7 +538,7 @@ QWidget* MainWindow::buildProcessPage()
     tableProc_->setSelectionBehavior(QAbstractItemView::SelectRows);
     tableProc_->horizontalHeader()->setStretchLastSection(true);
     tableProc_->verticalHeader()->hide();
-    auto* mutedProc = new MutedTextDelegate(QColor("#8496A9"), tableProc_);
+    auto* mutedProc = new MutedTextDelegate(QColor("#93A5B6"), tableProc_);
     tableProc_->setItemDelegateForColumn(ResultModel::Path, mutedProc);
     tableProc_->setItemDelegateForColumn(ResultModel::Desc, mutedProc);
     tableProc_->setColumnWidth(ResultModel::Check, 46);
@@ -630,7 +630,7 @@ QWidget* MainWindow::buildSettingsPage()
 
     auto* divider = new QFrame(card);
     divider->setFrameShape(QFrame::HLine);
-    divider->setStyleSheet("background: #E9F1F7; max-height: 1px; border: none;");
+    divider->setStyleSheet("background: rgba(255,255,255,0.09); max-height: 1px; border: none;");
     cardLayout->addWidget(divider);
     cardLayout->addSpacing(6);
 

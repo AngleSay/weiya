@@ -38,7 +38,7 @@ QString statusColor(treasure::PatchStatus s)
     case PatchStatus::NotInstalled: return "#0E9F6E";
     case PatchStatus::Installed:    return "#1296DB";
     case PatchStatus::PartiallyInstalled: return "#D97706";
-    default:                        return "#8496A9";
+    default:                        return "#93A5B6";
     }
 }
 

@@ -20,7 +20,7 @@ namespace {
 QLabel* makeCaption(const QString& text, QWidget* parent)
 {
     auto* l = new QLabel(text, parent);
-    l->setStyleSheet("background: transparent; color: #8496A9; font-size: 12px; font-weight: 600;");
+    l->setStyleSheet("background: transparent; color: #A9BAC9; font-size: 12px; font-weight: 600;");
     return l;
 }
 
@@ -74,7 +74,7 @@ void AppearancePanel::buildUi()
 
     auto* divider1 = new QFrame(configCard);
     divider1->setFrameShape(QFrame::HLine);
-    divider1->setStyleSheet("background: #E9F1F7; max-height: 1px; border: none;");
+    divider1->setStyleSheet("background: rgba(255,255,255,0.09); max-height: 1px; border: none;");
     configLayout->addWidget(divider1);
 
     configLayout->addWidget(makeCaption("背景模式", this));
@@ -151,7 +151,7 @@ void AppearancePanel::buildUi()
     previewWindow_->setObjectName("previewWindow");
     previewWindow_->setMinimumHeight(280);
     previewWindow_->setStyleSheet(
-        "QFrame#previewWindow { background: #FFFFFF; border: 1px solid #E2ECF4;"
+        "QFrame#previewWindow { background: #1B2530; border: 1px solid rgba(255,255,255,0.09);"
         " border-radius: 14px; }");
     auto* winLayout = new QVBoxLayout(previewWindow_);
     winLayout->setContentsMargins(0, 0, 0, 0);
@@ -159,7 +159,7 @@ void AppearancePanel::buildUi()
 
     auto* winTitle = new QFrame(previewWindow_);
     winTitle->setFixedHeight(34);
-    winTitle->setStyleSheet("background: transparent; border: none; border-bottom: 1px solid #EEF3F8;");
+    winTitle->setStyleSheet("background: transparent; border: none; border-bottom: 1px solid rgba(255,255,255,0.08);");
     auto* winTitleLayout = new QHBoxLayout(winTitle);
     winTitleLayout->setContentsMargins(14, 0, 14, 0);
     winTitleLayout->setSpacing(6);
@@ -170,7 +170,7 @@ void AppearancePanel::buildUi()
         winTitleLayout->addWidget(dot);
     }
     auto* winBrand = new QLabel("WeiYa", winTitle);
-    winBrand->setStyleSheet("background: transparent; color: #16283A; font-size: 12px; font-weight: 700;");
+    winBrand->setStyleSheet("background: transparent; color: #EDF2F7; font-size: 12px; font-weight: 700;");
     winTitleLayout->addWidget(winBrand);
     winTitleLayout->addStretch(1);
     winLayout->addWidget(winTitle);
@@ -193,7 +193,7 @@ void AppearancePanel::buildUi()
         item->setFixedHeight(22);
         item->setStyleSheet(QString(
             "background: %1; border: none; border-radius: 6px;")
-            .arg(i == 0 ? "rgba(255, 255, 255, 0.35)" : "rgba(255, 255, 255, 0.14)"));
+            .arg(i == 0 ? "rgba(255, 255, 255, 0.18)" : "rgba(255, 255, 255, 0.08)"));
         sideLayout->addWidget(item);
     }
     sideLayout->addStretch(1);
@@ -207,13 +207,13 @@ void AppearancePanel::buildUi()
     for (int i = 0; i < 3; ++i) {
         auto* bar = new QFrame(previewContent_);
         bar->setFixedHeight(14);
-        bar->setStyleSheet("background: rgba(120, 145, 170, 0.16); border: none; border-radius: 7px;");
+        bar->setStyleSheet("background: rgba(255, 255, 255, 0.10); border: none; border-radius: 7px;");
         contentLayout->addWidget(bar);
     }
     auto* bar2 = new QFrame(previewContent_);
     bar2->setFixedHeight(14);
     bar2->setFixedWidth(160);
-    bar2->setStyleSheet("background: rgba(120, 145, 170, 0.16); border: none; border-radius: 7px;");
+    bar2->setStyleSheet("background: rgba(255, 255, 255, 0.10); border: none; border-radius: 7px;");
     contentLayout->addWidget(bar2);
     contentLayout->addStretch(1);
     winBodyLayout->addWidget(previewContent_, 1);
@@ -258,7 +258,7 @@ void AppearancePanel::syncControls()
         sw->setStyleSheet(QString(
             "QPushButton { background: %1; color: rgba(255,255,255,0.95); border-radius: 12px;"
             " font-size: 12px; font-weight: 600; %2 }"
-            "QPushButton:hover { border: 2px solid rgba(28, 46, 63, 0.35); }")
+            "QPushButton:hover { border: 2px solid rgba(255, 255, 255, 0.30); }")
             .arg(color, ring));
     }
 
@@ -272,7 +272,7 @@ void AppearancePanel::syncControls()
     const bool darkText = bg.lightness() > 150;
     btnColor_->setText(QStringLiteral("    %1").arg(cfg_.bgColor.toUpper()));
     btnColor_->setStyleSheet(QString(
-        "QPushButton { background: %1; color: %2; border: 1px solid rgba(28,46,63,0.12);"
+        "QPushButton { background: %1; color: %2; border: 1px solid rgba(255,255,255,0.15);"
         " border-radius: 10px; text-align: left; padding-left: 40px; font-weight: 600; }")
         .arg(cfg_.bgColor, darkText ? QStringLiteral("#1C2E3F") : QStringLiteral("#FFFFFF")));
 

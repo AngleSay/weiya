@@ -76,13 +76,13 @@ protected:
     }
     void enterEvent(QEnterEvent* e) override
     {
-        setStyleSheet("QFrame#featureCard { background: #FFFFFF; border: 1px solid #B9DCF5;"
+        setStyleSheet("QFrame#featureCard { background: #1E2935; border: 1px solid rgba(43,139,132,0.55);"
                       " border-radius: 16px; }");
         QFrame::enterEvent(e);
     }
     void leaveEvent(QEvent* e) override
     {
-        setStyleSheet("QFrame#featureCard { background: #FFFFFF; border: 1px solid #E2ECF4;"
+        setStyleSheet("QFrame#featureCard { background: #1B2530; border: 1px solid rgba(255,255,255,0.09);"
                       " border-radius: 16px; }");
         QFrame::leaveEvent(e);
     }
@@ -166,7 +166,7 @@ QWidget* TreasurePanel::buildFeatureCard(const FeatureCard& feature)
 {
     auto* card = new FeatureCardFrame(gridHost_);
     card->setFixedWidth(340);
-    card->setStyleSheet("QFrame#featureCard { background: #FFFFFF; border: 1px solid #E2ECF4;"
+    card->setStyleSheet("QFrame#featureCard { background: #1B2530; border: 1px solid rgba(255,255,255,0.09);"
                         " border-radius: 16px; }");
     auto* cardLayout = new QVBoxLayout(card);
     cardLayout->setContentsMargins(18, 16, 18, 16);
@@ -186,9 +186,9 @@ QWidget* TreasurePanel::buildFeatureCard(const FeatureCard& feature)
     auto* nameCol = new QVBoxLayout;
     nameCol->setSpacing(2);
     auto* name = new QLabel(feature.title, card);
-    name->setStyleSheet("background: transparent; color: #1C2E3F; font-size: 16px; font-weight: 700;");
+    name->setStyleSheet("background: transparent; color: #EDF2F7; font-size: 16px; font-weight: 700;");
     auto* desc = new QLabel(feature.desc, card);
-    desc->setStyleSheet("background: transparent; color: #6B7D90; font-size: 12px;");
+    desc->setStyleSheet("background: transparent; color: #A9BAC9; font-size: 12px;");
     desc->setWordWrap(true);
     nameCol->addWidget(name);
     nameCol->addWidget(desc);
@@ -249,7 +249,7 @@ void TreasurePanel::openFeature(const QString& key)
     dialog->setAutoFillBackground(true);
     {
         QPalette p = dialog->palette();
-        p.setColor(QPalette::Window, Qt::white);
+        p.setColor(QPalette::Window, QColor("#1B2530"));
         dialog->setPalette(p);
     }
     auto* dlgLayout = new QVBoxLayout(dialog);
@@ -257,6 +257,8 @@ void TreasurePanel::openFeature(const QString& key)
     dlgLayout->setSpacing(0);
 
     QWidget* body = createFeatureWidget(key, dialog);
+    body->setAttribute(Qt::WA_StyledBackground, true);
+    body->setStyleSheet("background-color: #1B2530;");
     dlgLayout->addWidget(body, 1);
 
     openDialogs_[key] = dialog;
@@ -478,10 +480,10 @@ void TreasurePanel::updateCardStatuses()
         status->setStyleSheet("color: #1296DB; font-weight: 600; background: transparent;");
     } else if (anyMissing) {
         status->setText("未安装 QQ / 微信");
-        status->setStyleSheet("color: #8496A9; background: transparent;");
+        status->setStyleSheet("color: #93A5B6; background: transparent;");
     } else {
         status->setText("暂不支持当前版本");
-        status->setStyleSheet("color: #8496A9; background: transparent;");
+        status->setStyleSheet("color: #93A5B6; background: transparent;");
     }
 }
 
