@@ -1150,7 +1150,12 @@ void MainWindow::refreshTrayMenu()
 
     HostsManagerWidget* hostWidget =
         treasurePanel_ ? treasurePanel_->findChild<HostsManagerWidget*>() : nullptr;
-    const auto schemes = hostWidget ? hostWidget->schemesSnapshot() : QList<treasure::HostScheme>{};
+    QList<treasure::HostScheme> schemes;
+    if (hostWidget) {
+        schemes = hostWidget->schemesSnapshot();
+    } else {
+        schemes = treasure::loadSchemeSnapshot();
+    }
     if (!schemes.isEmpty()) {
         trayMenu_->addSeparator();
         auto* schemeMenu = trayMenu_->addMenu(QStringLiteral("Hosts 方案"));

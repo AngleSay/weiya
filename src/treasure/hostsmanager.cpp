@@ -199,6 +199,13 @@ bool saveSchemes(const QList<HostScheme>& schemes, QString* err)
     return true;
 }
 
+QList<HostScheme> loadSchemeSnapshot(QString* err)
+{
+    QList<HostScheme> schemes;
+    loadSchemes(schemes, err);
+    return schemes;
+}
+
 bool isValidIp(const QString& s)
 {
     // 每段 0-255：25[0-5] / 2[0-4]0-9 / 100-199 / 0-99

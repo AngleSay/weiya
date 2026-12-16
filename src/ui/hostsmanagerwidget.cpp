@@ -10,8 +10,9 @@
 #include <QKeySequence>
 #include <QLabel>
 #include <QLineEdit>
-#include <QListWidget>
-#include <QListWidgetItem>
+#include <QTreeWidget>
+#include <QTreeWidgetItem>
+#include <QTreeWidgetItemIterator>
 #include <QMessageBox>
 #include <QNetworkAccessManager>
 #include <QNetworkReply>
@@ -57,6 +58,9 @@ HostsManagerWidget::HostsManagerWidget(QWidget* parent) : QWidget(parent)
     refreshTimer_->start();
 
     reloadSchemeList();
+
+    // 启动后延迟检查一次，拉取到期（含从未拉取过）的远程方案
+    QTimer::singleShot(1500, this, [this] { onTimerTick(); });
 }
 
 void HostsManagerWidget::buildUi()
@@ -77,8 +81,11 @@ void HostsManagerWidget::buildUi()
     // 左：方案列表
     auto* leftCol = new QVBoxLayout;
     leftCol->setSpacing(8);
-    schemeList_ = new QListWidget(this);
+    schemeList_ = new QTreeWidget(this);
     schemeList_->setMinimumWidth(240);
+    schemeList_->setColumnCount(1);
+    schemeList_->setHeaderHidden(true);
+    schemeList_->setRootIsDecorated(true);
     leftCol->addWidget(schemeList_, 1);
 
     auto* schemeBtns = new QHBoxLayout;
@@ -207,8 +214,8 @@ void HostsManagerWidget::buildUi()
     connect(btnImport, &QPushButton::clicked, this, &HostsManagerWidget::onImport);
     connect(btnExport, &QPushButton::clicked, this, &HostsManagerWidget::onExport);
     connect(btnBackup, &QPushButton::clicked, this, &HostsManagerWidget::onBackupNow);
-    connect(schemeList_, &QListWidget::currentRowChanged, this, &HostsManagerWidget::onSelectScheme);
-    connect(schemeList_, &QListWidget::itemChanged, this, &HostsManagerWidget::onSchemeItemChanged);
+    connect(schemeList_, &QTreeWidget::currentItemChanged, this, &HostsManagerWidget::onSelectScheme);
+    connect(schemeList_, &QTreeWidget::itemChanged, this, &HostsManagerWidget::onSchemeItemChanged);
     connect(entryTable_, &QTableWidget::itemChanged, this,
             [this](QTableWidgetItem* item) { onTableCellChanged(item->row(), item->column()); });
     connect(btnAddEntry, &QPushButton::clicked, this, &HostsManagerWidget::onAddEntry);
@@ -228,10 +235,9 @@ void HostsManagerWidget::buildUi()
         const int i = currentSchemeIndex();
         if (i < 0) return;
         schemes_[i].name = t;
-        if (auto* it = schemeList_->item(i))
-            it->setText(QString("[%1] %2  [%3]")
-                            .arg(schemes_[i].group.isEmpty() ? QStringLiteral("未分组") : schemes_[i].group,
-                                 t, schemes_[i].remote ? QStringLiteral("远程") : QStringLiteral("本地")));
+        if (auto* it = findSchemeItem(i))
+            it->setText(0, QString("%1  [%2]")
+                            .arg(t, schemes_[i].remote ? QStringLiteral("远程") : QStringLiteral("本地")));
     });
     connect(groupEdit_, &QLineEdit::textChanged, this, &HostsManagerWidget::onGroupEdited);
     connect(urlEdit_, &QLineEdit::textChanged, this, [this](const QString& t) {
@@ -247,29 +253,53 @@ void HostsManagerWidget::reloadSchemeList()
     schemeList_->blockSignals(true);
     schemeList_->clear();
 
-    QList<int> order;
-    for (int i = 0; i < schemes_.size(); ++i) order << i;
-    std::sort(order.begin(), order.end(), [this](int a, int b) {
-        const QString& ga = schemes_[a].group;
-        const QString& gb = schemes_[b].group;
-        if (ga.isEmpty() != gb.isEmpty()) return gb.isEmpty(); // 有分组的排前
-        return ga < gb;
-    });
+    QSet<QString> groupSet;
+    for (const auto& s : schemes_) if (!s.group.isEmpty()) groupSet.insert(s.group);
+    QStringList groups = groupSet.values();
+    groups.sort();
 
-    for (int idx : order) {
-        const auto& s = schemes_[idx];
-        auto* item = new QListWidgetItem();
-        const QString grp = s.group.isEmpty() ? QStringLiteral("未分组") : s.group;
-        item->setText(QString("[%1] %2  [%3]").arg(grp, s.name,
-                      s.remote ? QStringLiteral("远程") : QStringLiteral("本地")));
-        item->setData(Qt::UserRole, idx);
-        item->setFlags(Qt::ItemIsSelectable | Qt::ItemIsEnabled | Qt::ItemIsUserCheckable);
-        item->setCheckState(s.enabled ? Qt::Checked : Qt::Unchecked);
-        schemeList_->addItem(item);
+    QMap<QString, QTreeWidgetItem*> groupNodes;
+    for (const QString& g : groups) {
+        auto* p = new QTreeWidgetItem(schemeList_, {g});
+        p->setData(0, Qt::UserRole, -1);
+        p->setFlags(Qt::ItemIsEnabled);
+        groupNodes[g] = p;
     }
+    auto* noGroup = new QTreeWidgetItem(schemeList_, {QStringLiteral("未分组")});
+    noGroup->setData(0, Qt::UserRole, -1);
+    noGroup->setFlags(Qt::ItemIsEnabled);
+
+    for (int idx = 0; idx < schemes_.size(); ++idx) {
+        const auto& s = schemes_[idx];
+        auto* parent = s.group.isEmpty() ? noGroup : groupNodes.value(s.group, noGroup);
+        auto* item = new QTreeWidgetItem(parent);
+        item->setText(0, QString("%1  [%2]")
+                           .arg(s.name, s.remote ? QStringLiteral("远程") : QStringLiteral("本地")));
+        item->setData(0, Qt::UserRole, idx);
+        item->setFlags(Qt::ItemIsSelectable | Qt::ItemIsEnabled | Qt::ItemIsUserCheckable);
+        item->setCheckState(0, s.enabled ? Qt::Checked : Qt::Unchecked);
+    }
+    schemeList_->expandAll();
     schemeList_->blockSignals(false);
-    if (schemeList_->count() > 0) schemeList_->setCurrentRow(0);
+
+    QTreeWidgetItem* first = nullptr;
+    for (int i = 0; i < schemeList_->topLevelItemCount(); ++i) {
+        auto* p = schemeList_->topLevelItem(i);
+        if (p->childCount() > 0) { first = p->child(0); break; }
+    }
+    if (first) schemeList_->setCurrentItem(first);
     reloadEntryTable();
+}
+
+QTreeWidgetItem* HostsManagerWidget::findSchemeItem(int idx) const
+{
+    if (!schemeList_) return nullptr;
+    QTreeWidgetItemIterator it(schemeList_);
+    while (*it) {
+        if ((*it)->data(0, Qt::UserRole).toInt() == idx) return *it;
+        ++it;
+    }
+    return nullptr;
 }
 
 void HostsManagerWidget::reloadEntryTable()
@@ -322,20 +352,24 @@ int HostsManagerWidget::currentSchemeIndex() const
 {
     if (!schemeList_) return -1;
     auto* it = schemeList_->currentItem();
-    return it ? it->data(Qt::UserRole).toInt() : -1;
+    if (!it) return -1;
+    bool ok = false;
+    const int idx = it->data(0, Qt::UserRole).toInt(&ok);
+    return (ok && idx >= 0) ? idx : -1;
 }
 
-void HostsManagerWidget::onSelectScheme(int row)
+void HostsManagerWidget::onSelectScheme(QTreeWidgetItem* current, QTreeWidgetItem* /*previous*/)
 {
-    Q_UNUSED(row);
+    if (!current) return;
+    if (current->data(0, Qt::UserRole).toInt() < 0) return; // 分组节点不加载规则
     reloadEntryTable();
 }
 
-void HostsManagerWidget::onSchemeItemChanged(QListWidgetItem* item)
+void HostsManagerWidget::onSchemeItemChanged(QTreeWidgetItem* item)
 {
-    const int i = item->data(Qt::UserRole).toInt();
+    const int i = item->data(0, Qt::UserRole).toInt();
     if (i < 0) return;
-    schemes_[i].enabled = item->checkState() == Qt::Checked;
+    schemes_[i].enabled = item->checkState(0) == Qt::Checked;
     persistSchemes();
 }
 
@@ -360,10 +394,13 @@ void HostsManagerWidget::onGroupEdited(const QString& text)
     const int i = currentSchemeIndex();
     if (i < 0) return;
     schemes_[i].group = text.trimmed();
-    if (auto* it = schemeList_->item(i)) {
-        const QString grp = schemes_[i].group.isEmpty() ? QStringLiteral("未分组") : schemes_[i].group;
-        it->setText(QString("[%1] %2  [%3]").arg(grp, schemes_[i].name,
-                      schemes_[i].remote ? QStringLiteral("远程") : QStringLiteral("本地")));
+    const QString id = schemes_[i].id;
+    reloadSchemeList();
+    for (int k = 0; k < schemes_.size(); ++k) {
+        if (schemes_[k].id == id) {
+            if (auto* it = findSchemeItem(k)) schemeList_->setCurrentItem(it);
+            break;
+        }
     }
     persistSchemes();
 }
@@ -393,7 +430,7 @@ void HostsManagerWidget::onNewLocal()
     s.enabled = false;
     schemes_.append(s);
     reloadSchemeList();
-    schemeList_->setCurrentRow(schemes_.size() - 1);
+    if (auto* it = findSchemeItem(schemes_.size() - 1)) schemeList_->setCurrentItem(it);
 }
 
 void HostsManagerWidget::onNewRemote()
@@ -405,7 +442,7 @@ void HostsManagerWidget::onNewRemote()
     s.enabled = false;
     schemes_.append(s);
     reloadSchemeList();
-    schemeList_->setCurrentRow(schemes_.size() - 1);
+    if (auto* it = findSchemeItem(schemes_.size() - 1)) schemeList_->setCurrentItem(it);
 }
 
 void HostsManagerWidget::onRenameScheme()
@@ -417,7 +454,7 @@ void HostsManagerWidget::onRenameScheme()
     if (name.trimmed().isEmpty()) return;
     schemes_[i].name = name.trimmed();
     reloadSchemeList();
-    schemeList_->setCurrentRow(i);
+    if (auto* it = findSchemeItem(i)) schemeList_->setCurrentItem(it);
 }
 
 void HostsManagerWidget::onDeleteScheme()

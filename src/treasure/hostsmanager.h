@@ -56,6 +56,9 @@ QString backupSystemHosts(QString* err);
 bool loadSchemes(QList<HostScheme>& schemes, QString* err);
 bool saveSchemes(const QList<HostScheme>& schemes, QString* err);
 
+// 直接读取方案配置快照（不依赖界面组件，供托盘等独立入口使用）
+QList<HostScheme> loadSchemeSnapshot(QString* err = nullptr);
+
 // 地址 / 主机名合法性校验
 bool isValidIp(const QString& s);
 bool isValidHost(const QString& s);

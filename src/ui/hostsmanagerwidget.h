@@ -4,8 +4,8 @@
 #include "treasure/hostsmanager.h"
 
 class QLineEdit;
-class QListWidget;
-class QListWidgetItem;
+class QTreeWidget;
+class QTreeWidgetItem;
 class QTableWidget;
 class QPushButton;
 class QLabel;
@@ -19,7 +19,7 @@ class QNetworkReply;
 namespace dc {
 
 // 百宝箱功能：Hosts 管理（对齐 SwitchHosts）。
-// 支持多套本地 / 远程 hosts 方案、方案分组、方案启停组合、规则增删改与快速注释、
+// 支持多套本地 / 远程 hosts 方案、方案分组树形归类、方案启停组合、规则增删改与快速注释、
 // 远程方案定时自动刷新、在线拉取、方案导入 / 导出、写入前自动备份与 DNS 缓存刷新。
 class HostsManagerWidget : public QWidget {
     Q_OBJECT
@@ -38,8 +38,8 @@ private slots:
     void onNewRemote();
     void onRenameScheme();
     void onDeleteScheme();
-    void onSelectScheme(int row);
-    void onSchemeItemChanged(QListWidgetItem* item);
+    void onSelectScheme(QTreeWidgetItem* current, QTreeWidgetItem* previous);
+    void onSchemeItemChanged(QTreeWidgetItem* item);
     void onAddEntry();
     void onRemoveEntry();
     void onClearEntries();
@@ -61,8 +61,8 @@ private:
     void buildUi();
     void reloadSchemeList();
     void reloadEntryTable();
-    void syncCurrentScheme();
     int currentSchemeIndex() const;
+    QTreeWidgetItem* findSchemeItem(int idx) const;
     void setStatus(const QString& text, bool ok = true);
     void ensureNetwork();
     void fetchRemoteAt(int index);
@@ -70,7 +70,7 @@ private:
 
     QList<treasure::HostScheme> schemes_;
 
-    QListWidget* schemeList_ = nullptr;
+    QTreeWidget* schemeList_ = nullptr;
     QTableWidget* entryTable_ = nullptr;
     QLineEdit* nameEdit_ = nullptr;
     QLineEdit* groupEdit_ = nullptr;
