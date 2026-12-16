@@ -4,6 +4,7 @@
 #include <QPaintEvent>
 #include <QPixmap>
 #include <QFileInfo>
+#include <QLinearGradient>
 
 namespace dc {
 
@@ -43,8 +44,13 @@ void BackgroundWidget::paintEvent(QPaintEvent* ev)
     QPainter p(this);
     p.setRenderHint(QPainter::SmoothPixmapTransform, true);
 
-    // 纯色基底兜底
-    p.fillRect(rect(), QColor(cfg_.bgColor));
+    // 纯色基底：上深下浅的柔和渐变，营造暗色高端氛围
+    QColor top(cfg_.bgColor);
+    QColor bottom = top.lighter(118);
+    QLinearGradient bg(0, 0, 0, height());
+    bg.setColorAt(0.0, top);
+    bg.setColorAt(1.0, bottom);
+    p.fillRect(rect(), bg);
 
     // 背景图：cover 缩放并居中裁剪铺满
     if (bgPix_ && !bgPix_->isNull()) {

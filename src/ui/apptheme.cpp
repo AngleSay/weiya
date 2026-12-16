@@ -198,12 +198,12 @@ QScrollBar::add-page, QScrollBar::sub-page { background: transparent; }
 QLabel#pageTitle {
     font-size: 22px;
     font-weight: 700;
-    color: #16283A;
+    color: #EAEFF5;
 }
 
-/* ============ 左侧导航栏（主题色渐变整栏） ============ */
+/* ============ 左侧导航栏（透明，透出底层背景色 / 背景图） ============ */
 QWidget#sidePanel {
-    background-color: qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 %2, stop:1 %1);
+    background-color: transparent;
 }
 QLabel#sideBrand {
     color: #FFFFFF;

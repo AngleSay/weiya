@@ -47,6 +47,7 @@
 #include <QMouseEvent>
 #include <QGraphicsDropShadowEffect>
 #include <QColor>
+#include <QPalette>
 #include <QTimer>
 #include <QVBoxLayout>
 #include <QHBoxLayout>
@@ -224,6 +225,13 @@ void MainWindow::buildUi()
     treasureScroll->setWidget(treasurePanel_);
     treasureScroll->setWidgetResizable(true);
     treasureScroll->setFrameShape(QFrame::NoFrame);
+    treasureScroll->viewport()->setAutoFillBackground(false);
+    treasureScroll->viewport()->setStyleSheet(QStringLiteral("background-color: transparent;"));
+    {
+        QPalette vp = treasureScroll->viewport()->palette();
+        vp.setColor(QPalette::Window, Qt::transparent);
+        treasureScroll->viewport()->setPalette(vp);
+    }
     treasureScroll->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
     stack_->addWidget(treasureScroll);         // 5 百宝箱
 

@@ -19,7 +19,7 @@ const QList<ThemePreset>& themePresets();
 struct ThemeConfig {
     QString preset  = "blue";     // 主题色 key
     QString bgMode  = "color";    // color | image
-    QString bgColor = "#EEF3F9";
+    QString bgColor = "#161B24";  // 默认暗色中性深灰蓝（渐变深色端）
     QString bgImage;
 
     const ThemePreset& currentPreset() const;

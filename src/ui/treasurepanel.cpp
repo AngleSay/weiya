@@ -92,6 +92,12 @@ protected:
 
 TreasurePanel::TreasurePanel(QWidget* parent) : QWidget(parent)
 {
+    setAttribute(Qt::WA_StyledBackground, false);
+    {
+        QPalette p = palette();
+        p.setColor(QPalette::Window, Qt::transparent);
+        setPalette(p);
+    }
     buildUi();
     refreshPatchInfo(false);
     refreshPatchInfo(true);
