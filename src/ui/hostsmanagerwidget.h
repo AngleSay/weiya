@@ -67,6 +67,7 @@ private:
     void ensureNetwork();
     void fetchRemoteAt(int index);
     void persistSchemes();
+    void syncGroupsFromTree();
 
     QList<treasure::HostScheme> schemes_;
 

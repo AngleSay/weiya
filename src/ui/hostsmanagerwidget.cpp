@@ -10,6 +10,8 @@
 #include <QKeySequence>
 #include <QLabel>
 #include <QLineEdit>
+#include <QAbstractItemView>
+#include <QDropEvent>
 #include <QTreeWidget>
 #include <QTreeWidgetItem>
 #include <QTreeWidgetItemIterator>
@@ -31,6 +33,20 @@
 #include <algorithm>
 
 namespace dc {
+
+// 方案分组树：内部拖拽放下后回发 dropped，交由组件同步分组归属
+class SchemeTreeWidget : public QTreeWidget {
+    Q_OBJECT
+public:
+    explicit SchemeTreeWidget(QWidget* parent = nullptr) : QTreeWidget(parent) {}
+signals:
+    void dropped();
+protected:
+    void dropEvent(QDropEvent* event) override {
+        QTreeWidget::dropEvent(event);
+        emit dropped();
+    }
+};
 
 HostsManagerWidget::HostsManagerWidget(QWidget* parent) : QWidget(parent)
 {
@@ -81,11 +97,16 @@ void HostsManagerWidget::buildUi()
     // 左：方案列表
     auto* leftCol = new QVBoxLayout;
     leftCol->setSpacing(8);
-    schemeList_ = new QTreeWidget(this);
+    schemeList_ = new SchemeTreeWidget(this);
     schemeList_->setMinimumWidth(240);
     schemeList_->setColumnCount(1);
     schemeList_->setHeaderHidden(true);
     schemeList_->setRootIsDecorated(true);
+    schemeList_->setDragEnabled(true);
+    schemeList_->setAcceptDrops(true);
+    schemeList_->setDropIndicatorShown(true);
+    schemeList_->setDragDropMode(QAbstractItemView::InternalMove);
+    schemeList_->setSelectionMode(QAbstractItemView::SingleSelection);
     leftCol->addWidget(schemeList_, 1);
 
     auto* schemeBtns = new QHBoxLayout;
@@ -216,6 +237,8 @@ void HostsManagerWidget::buildUi()
     connect(btnBackup, &QPushButton::clicked, this, &HostsManagerWidget::onBackupNow);
     connect(schemeList_, &QTreeWidget::currentItemChanged, this, &HostsManagerWidget::onSelectScheme);
     connect(schemeList_, &QTreeWidget::itemChanged, this, &HostsManagerWidget::onSchemeItemChanged);
+    if (auto* tree = qobject_cast<SchemeTreeWidget*>(schemeList_))
+        connect(tree, &SchemeTreeWidget::dropped, this, &HostsManagerWidget::syncGroupsFromTree);
     connect(entryTable_, &QTableWidget::itemChanged, this,
             [this](QTableWidgetItem* item) { onTableCellChanged(item->row(), item->column()); });
     connect(btnAddEntry, &QPushButton::clicked, this, &HostsManagerWidget::onAddEntry);
@@ -276,7 +299,8 @@ void HostsManagerWidget::reloadSchemeList()
         item->setText(0, QString("%1  [%2]")
                            .arg(s.name, s.remote ? QStringLiteral("远程") : QStringLiteral("本地")));
         item->setData(0, Qt::UserRole, idx);
-        item->setFlags(Qt::ItemIsSelectable | Qt::ItemIsEnabled | Qt::ItemIsUserCheckable);
+        item->setFlags(Qt::ItemIsSelectable | Qt::ItemIsEnabled | Qt::ItemIsUserCheckable
+                       | Qt::ItemIsDragEnabled);
         item->setCheckState(0, s.enabled ? Qt::Checked : Qt::Unchecked);
     }
     schemeList_->expandAll();
@@ -701,6 +725,44 @@ void HostsManagerWidget::persistSchemes()
     emit schemesChanged();
 }
 
+void HostsManagerWidget::syncGroupsFromTree()
+{
+    // 记录当前选中方案，重建后恢复选中
+    QString selectedId;
+    if (auto* cur = schemeList_->currentItem()) {
+        const int ci = cur->data(0, Qt::UserRole).toInt();
+        if (ci >= 0) selectedId = schemes_[ci].id;
+    }
+
+    QTreeWidgetItemIterator it(schemeList_);
+    while (*it) {
+        auto* node = *it;
+        const int idx = node->data(0, Qt::UserRole).toInt();
+        if (idx >= 0) {
+            // 向上找到最近的分组祖先（UserRole=-1）
+            auto* p = node->parent();
+            while (p && p->data(0, Qt::UserRole).toInt() >= 0) p = p->parent();
+            QString grpName;
+            if (p) {
+                const QString t = p->text(0);
+                grpName = (t == QStringLiteral("未分组")) ? QString() : t;
+            }
+            schemes_[idx].group = grpName;
+        }
+        ++it;
+    }
+    persistSchemes();
+    reloadSchemeList(); // 重建后仅保留有方案的分组，空分组自动清除
+
+    for (auto i = QTreeWidgetItemIterator(schemeList_); *i; ++i) {
+        const int si = (*i)->data(0, Qt::UserRole).toInt();
+        if (si >= 0 && schemes_[si].id == selectedId) {
+            schemeList_->setCurrentItem(*i);
+            break;
+        }
+    }
+}
+
 void HostsManagerWidget::setStatus(const QString& text, bool ok)
 {
     statusLabel_->setText(text);
@@ -710,3 +772,5 @@ void HostsManagerWidget::setStatus(const QString& text, bool ok)
 }
 
 } // namespace dc
+
+#include "hostsmanagerwidget.moc"
