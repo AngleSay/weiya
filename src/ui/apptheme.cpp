@@ -92,8 +92,8 @@ QPushButton#danger {
 QPushButton#danger:hover  { background-color: qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 #FF6B70, stop:1 #E5484D); }
 QPushButton#danger:pressed { background-color: #B52F34; }
 QPushButton#danger:disabled {
-    background-color: #F2B6B8;
-    color: #FFFFFF;
+    background-color: #3A4A59;
+    color: rgba(255, 255, 255, 0.7);
 }
 
 /* 次按钮：深板岩面，悬浮浮起 */
