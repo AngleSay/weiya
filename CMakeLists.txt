@@ -40,6 +40,7 @@ set(SOURCES
     src/treasure/antirevoke.cpp
     src/treasure/phonegenerator.cpp
     src/treasure/idcardgenerator.cpp
+    src/treasure/hostsmanager.cpp
     src/ui/main.cpp
     src/ui/mainwindow.cpp
     src/ui/resultmodel.cpp
@@ -58,6 +59,7 @@ set(SOURCES
     src/ui/antirevokewidget.cpp
     src/ui/phonegeneratorwidget.cpp
     src/ui/idcardgeneratorwidget.cpp
+    src/ui/hostsmanagerwidget.cpp
     src/ui/apptheme.cpp
     src/ui/resources/icons.qrc
 )
