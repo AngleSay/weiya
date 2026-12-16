@@ -20,6 +20,8 @@ class QListWidget;
 class QStackedWidget;
 class QFrame;
 class QMouseEvent;
+class QSystemTrayIcon;
+class QMenu;
 
 namespace dc {
 
@@ -51,6 +53,8 @@ private slots:
     void onGuardPoll();
     void onRefreshProcess();
     void onNavChanged(int row);
+    void onTrayAboutToShow();
+    void showFromTray();
 
 private:
     void buildUi();
@@ -66,6 +70,8 @@ private:
     QString selectedDrive() const;
     QStringList rootsForSelectedDrive() const;
     void appendLog(const QString& message);
+    void buildTray();
+    void refreshTrayMenu();
 
 protected:
     void mousePressEvent(QMouseEvent* ev) override;
@@ -128,6 +134,10 @@ private:
     QPushButton* btnClose_ = nullptr;
     QPoint dragPos_;
     bool dragActive_ = false;
+
+    // 系统托盘
+    QSystemTrayIcon* trayIcon_ = nullptr;
+    QMenu* trayMenu_ = nullptr;
 
     bool scanning_ = false;
     std::atomic<int> scanDone_{0};

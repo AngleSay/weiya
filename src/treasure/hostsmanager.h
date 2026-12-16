@@ -16,9 +16,13 @@ struct HostEntry {
 struct HostScheme {
     QString id;
     QString name;
+    QString group;     // 分组名（空=未分组）
     bool remote = false;
     QString url;       // 远程方案地址（remote=true 时有效）
     bool enabled = false;
+    bool autoRefresh = false;   // 远程方案是否定时自动刷新
+    int refreshMinutes = 30;    // 定时刷新间隔（分钟）
+    qint64 lastFetchedMs = 0;    // 上次拉取时间戳（毫秒）
     QList<HostEntry> entries;
 };
 

@@ -32,6 +32,7 @@
 #include "scanner/privacytracescanner.h"
 #include "historydialog.h"
 #include "treasurepanel.h"
+#include "hostsmanagerwidget.h"
 
 #include <QApplication>
 #include <QCheckBox>
@@ -67,6 +68,9 @@
 #include <QListWidgetItem>
 #include <QStackedWidget>
 #include <QTabWidget>
+#include <QAction>
+#include <QMenu>
+#include <QSystemTrayIcon>
 
 namespace dc {
 
@@ -113,6 +117,7 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent)
     setWindowFlags(Qt::FramelessWindowHint);
     config_ = ThemeConfig::load();   // 先载入外观配置，buildUi 注入饼图主题色
     buildUi();
+    buildTray();
     setWindowTitle("WeiYa");
     resize(1280, 800);
 }
@@ -1117,6 +1122,64 @@ void MainWindow::attachCardShadow(QWidget* root)
         eff->setColor(QColor(28, 46, 63, 30));
         f->setGraphicsEffect(eff);
     }
+}
+
+void MainWindow::buildTray()
+{
+    if (!QSystemTrayIcon::isSystemTrayAvailable()) return;
+    trayIcon_ = new QSystemTrayIcon(this);
+    trayIcon_->setIcon(QIcon(QStringLiteral(":/icons/app.svg")));
+    trayIcon_->setToolTip(QStringLiteral("WeiYa"));
+    trayMenu_ = new QMenu(this);
+    connect(trayMenu_, &QMenu::aboutToShow, this, &MainWindow::onTrayAboutToShow);
+    trayIcon_->setContextMenu(trayMenu_);
+    connect(trayIcon_, &QSystemTrayIcon::activated, this,
+            [this](QSystemTrayIcon::ActivationReason reason) {
+                if (reason == QSystemTrayIcon::DoubleClick) showFromTray();
+            });
+    trayIcon_->show();
+}
+
+void MainWindow::refreshTrayMenu()
+{
+    if (!trayMenu_) return;
+    trayMenu_->clear();
+
+    auto* actShow = trayMenu_->addAction(QStringLiteral("打开主窗口"));
+    connect(actShow, &QAction::triggered, this, &MainWindow::showFromTray);
+
+    HostsManagerWidget* hostWidget =
+        treasurePanel_ ? treasurePanel_->findChild<HostsManagerWidget*>() : nullptr;
+    const auto schemes = hostWidget ? hostWidget->schemesSnapshot() : QList<treasure::HostScheme>{};
+    if (!schemes.isEmpty()) {
+        trayMenu_->addSeparator();
+        auto* schemeMenu = trayMenu_->addMenu(QStringLiteral("Hosts 方案"));
+        for (const auto& s : schemes) {
+            auto* act = schemeMenu->addAction(s.name);
+            act->setCheckable(true);
+            act->setChecked(s.enabled);
+            const QString id = s.id;
+            connect(act, &QAction::toggled, this, [hostWidget, id](bool on) {
+                if (hostWidget) hostWidget->setSchemeEnabled(id, on);
+            });
+        }
+    }
+
+    trayMenu_->addSeparator();
+    auto* actQuit = trayMenu_->addAction(QStringLiteral("退出"));
+    connect(actQuit, &QAction::triggered, this, &QApplication::quit);
+}
+
+void MainWindow::onTrayAboutToShow()
+{
+    refreshTrayMenu();
+}
+
+void MainWindow::showFromTray()
+{
+    showNormal();
+    raise();
+    activateWindow();
 }
 
 } // namespace dc

@@ -10,18 +10,28 @@ class QTableWidget;
 class QPushButton;
 class QLabel;
 class QPlainTextEdit;
+class QCheckBox;
+class QSpinBox;
+class QTimer;
 class QNetworkAccessManager;
 class QNetworkReply;
 
 namespace dc {
 
 // 百宝箱功能：Hosts 管理（对齐 SwitchHosts）。
-// 支持多套本地 / 远程方案、方案启停组合、规则增删改、在线拉取、
-// 方案导入导出、写入前自动备份与 DNS 缓存刷新，由 TreasurePanel 放入弹窗。
+// 支持多套本地 / 远程 hosts 方案、方案分组、方案启停组合、规则增删改与快速注释、
+// 远程方案定时自动刷新、在线拉取、方案导入 / 导出、写入前自动备份与 DNS 缓存刷新。
 class HostsManagerWidget : public QWidget {
     Q_OBJECT
 public:
     explicit HostsManagerWidget(QWidget* parent = nullptr);
+
+    // 对外快照与启停（供托盘菜单快速切换）
+    QList<treasure::HostScheme> schemesSnapshot() const { return schemes_; }
+    void setSchemeEnabled(const QString& id, bool enabled);
+
+signals:
+    void schemesChanged();
 
 private slots:
     void onNewLocal();
@@ -41,6 +51,11 @@ private slots:
     void onBackupNow();
     void onPreviewToggle();
     void onTableCellChanged(int row, int col);
+    void onGroupEdited(const QString& text);
+    void onAutoRefreshToggled(bool checked);
+    void onRefreshIntervalChanged(int minutes);
+    void onTimerTick();
+    void onToggleComment();
 
 private:
     void buildUi();
@@ -50,16 +65,22 @@ private:
     int currentSchemeIndex() const;
     void setStatus(const QString& text, bool ok = true);
     void ensureNetwork();
+    void fetchRemoteAt(int index);
+    void persistSchemes();
 
     QList<treasure::HostScheme> schemes_;
 
     QListWidget* schemeList_ = nullptr;
     QTableWidget* entryTable_ = nullptr;
     QLineEdit* nameEdit_ = nullptr;
+    QLineEdit* groupEdit_ = nullptr;
     QLineEdit* urlEdit_ = nullptr;
+    QCheckBox* autoRefreshCheck_ = nullptr;
+    QSpinBox* refreshSpin_ = nullptr;
     QPushButton* btnRefreshRemote_ = nullptr;
     QPlainTextEdit* preview_ = nullptr;
     QLabel* statusLabel_ = nullptr;
+    QTimer* refreshTimer_ = nullptr;
 
     QNetworkAccessManager* nam_ = nullptr;
     QNetworkReply* remoteReply_ = nullptr;

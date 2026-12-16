@@ -1,11 +1,13 @@
 #include "hostsmanagerwidget.h"
 
+#include <QCheckBox>
+#include <QDateTime>
 #include <QFile>
 #include <QFileDialog>
 #include <QHBoxLayout>
-#include <QProcess>
 #include <QHeaderView>
 #include <QInputDialog>
+#include <QKeySequence>
 #include <QLabel>
 #include <QLineEdit>
 #include <QListWidget>
@@ -15,12 +17,17 @@
 #include <QNetworkReply>
 #include <QNetworkRequest>
 #include <QPlainTextEdit>
+#include <QProcess>
 #include <QPushButton>
 #include <QSet>
+#include <QShortcut>
+#include <QSpinBox>
 #include <QTableWidget>
 #include <QTableWidgetItem>
+#include <QTimer>
 #include <QUrl>
 #include <QVBoxLayout>
+#include <algorithm>
 
 namespace dc {
 
@@ -43,6 +50,12 @@ HostsManagerWidget::HostsManagerWidget(QWidget* parent) : QWidget(parent)
         treasure::parseHostsText(sys, s.entries);
         schemes_.append(s);
     }
+
+    refreshTimer_ = new QTimer(this);
+    refreshTimer_->setInterval(60000); // 每分钟检查一次到期远程方案
+    connect(refreshTimer_, &QTimer::timeout, this, &HostsManagerWidget::onTimerTick);
+    refreshTimer_->start();
+
     reloadSchemeList();
 }
 
@@ -65,7 +78,7 @@ void HostsManagerWidget::buildUi()
     auto* leftCol = new QVBoxLayout;
     leftCol->setSpacing(8);
     schemeList_ = new QListWidget(this);
-    schemeList_->setMinimumWidth(230);
+    schemeList_->setMinimumWidth(240);
     leftCol->addWidget(schemeList_, 1);
 
     auto* schemeBtns = new QHBoxLayout;
@@ -105,6 +118,16 @@ void HostsManagerWidget::buildUi()
     nameRow->addWidget(nameEdit_, 1);
     rightCol->addLayout(nameRow);
 
+    auto* groupRow = new QHBoxLayout;
+    groupRow->setSpacing(8);
+    auto* groupLabel = new QLabel("分组", this);
+    groupLabel->setObjectName("secondary");
+    groupEdit_ = new QLineEdit(this);
+    groupEdit_->setPlaceholderText("可留空，归入「未分组」");
+    groupRow->addWidget(groupLabel);
+    groupRow->addWidget(groupEdit_, 1);
+    rightCol->addLayout(groupRow);
+
     auto* urlRow = new QHBoxLayout;
     urlRow->setSpacing(8);
     auto* urlLabel = new QLabel("远程地址", this);
@@ -116,6 +139,19 @@ void HostsManagerWidget::buildUi()
     urlRow->addWidget(urlEdit_, 1);
     urlRow->addWidget(btnRefreshRemote_);
     rightCol->addLayout(urlRow);
+
+    auto* autoRow = new QHBoxLayout;
+    autoRow->setSpacing(8);
+    autoRefreshCheck_ = new QCheckBox("定时自动刷新", this);
+    refreshSpin_ = new QSpinBox(this);
+    refreshSpin_->setRange(1, 1440);
+    refreshSpin_->setValue(30);
+    refreshSpin_->setSuffix(" 分钟");
+    refreshSpin_->setFixedWidth(120);
+    autoRow->addWidget(autoRefreshCheck_);
+    autoRow->addWidget(refreshSpin_);
+    autoRow->addStretch(1);
+    rightCol->addLayout(autoRow);
 
     entryTable_ = new QTableWidget(this);
     entryTable_->setColumnCount(4);
@@ -131,9 +167,11 @@ void HostsManagerWidget::buildUi()
     auto* btnAddEntry = new QPushButton("新增规则", this);
     auto* btnRemoveEntry = new QPushButton("删除选中", this);
     auto* btnClearEntries = new QPushButton("清空规则", this);
+    auto* btnToggleComment = new QPushButton("切换注释", this);
     entryBtns->addWidget(btnAddEntry);
     entryBtns->addWidget(btnRemoveEntry);
     entryBtns->addWidget(btnClearEntries);
+    entryBtns->addWidget(btnToggleComment);
     entryBtns->addStretch(1);
     rightCol->addLayout(entryBtns);
 
@@ -176,31 +214,55 @@ void HostsManagerWidget::buildUi()
     connect(btnAddEntry, &QPushButton::clicked, this, &HostsManagerWidget::onAddEntry);
     connect(btnRemoveEntry, &QPushButton::clicked, this, &HostsManagerWidget::onRemoveEntry);
     connect(btnClearEntries, &QPushButton::clicked, this, &HostsManagerWidget::onClearEntries);
+    connect(btnToggleComment, &QPushButton::clicked, this, &HostsManagerWidget::onToggleComment);
     connect(btnRefreshRemote_, &QPushButton::clicked, this, &HostsManagerWidget::onRefreshRemote);
     connect(btnApply, &QPushButton::clicked, this, &HostsManagerWidget::onApply);
     connect(btnFlush, &QPushButton::clicked, this, &HostsManagerWidget::onFlushDns);
     connect(btnPreview, &QPushButton::clicked, this, &HostsManagerWidget::onPreviewToggle);
+
+    // Ctrl + / 快速注释 / 取消注释当前行
+    auto* shortcut = new QShortcut(QKeySequence(QStringLiteral("Ctrl+/")), entryTable_);
+    connect(shortcut, &QShortcut::activated, this, &HostsManagerWidget::onToggleComment);
 
     connect(nameEdit_, &QLineEdit::textChanged, this, [this](const QString& t) {
         const int i = currentSchemeIndex();
         if (i < 0) return;
         schemes_[i].name = t;
         if (auto* it = schemeList_->item(i))
-            it->setText(QString("%1  [%2]").arg(t, schemes_[i].remote ? QStringLiteral("远程") : QStringLiteral("本地")));
+            it->setText(QString("[%1] %2  [%3]")
+                            .arg(schemes_[i].group.isEmpty() ? QStringLiteral("未分组") : schemes_[i].group,
+                                 t, schemes_[i].remote ? QStringLiteral("远程") : QStringLiteral("本地")));
     });
+    connect(groupEdit_, &QLineEdit::textChanged, this, &HostsManagerWidget::onGroupEdited);
     connect(urlEdit_, &QLineEdit::textChanged, this, [this](const QString& t) {
         const int i = currentSchemeIndex();
         if (i >= 0) schemes_[i].url = t;
     });
+    connect(autoRefreshCheck_, &QCheckBox::toggled, this, &HostsManagerWidget::onAutoRefreshToggled);
+    connect(refreshSpin_, &QSpinBox::valueChanged, this, &HostsManagerWidget::onRefreshIntervalChanged);
 }
 
 void HostsManagerWidget::reloadSchemeList()
 {
     schemeList_->blockSignals(true);
     schemeList_->clear();
-    for (const auto& s : schemes_) {
+
+    QList<int> order;
+    for (int i = 0; i < schemes_.size(); ++i) order << i;
+    std::sort(order.begin(), order.end(), [this](int a, int b) {
+        const QString& ga = schemes_[a].group;
+        const QString& gb = schemes_[b].group;
+        if (ga.isEmpty() != gb.isEmpty()) return gb.isEmpty(); // 有分组的排前
+        return ga < gb;
+    });
+
+    for (int idx : order) {
+        const auto& s = schemes_[idx];
         auto* item = new QListWidgetItem();
-        item->setText(QString("%1  [%2]").arg(s.name, s.remote ? QStringLiteral("远程") : QStringLiteral("本地")));
+        const QString grp = s.group.isEmpty() ? QStringLiteral("未分组") : s.group;
+        item->setText(QString("[%1] %2  [%3]").arg(grp, s.name,
+                      s.remote ? QStringLiteral("远程") : QStringLiteral("本地")));
+        item->setData(Qt::UserRole, idx);
         item->setFlags(Qt::ItemIsSelectable | Qt::ItemIsEnabled | Qt::ItemIsUserCheckable);
         item->setCheckState(s.enabled ? Qt::Checked : Qt::Unchecked);
         schemeList_->addItem(item);
@@ -224,11 +286,23 @@ void HostsManagerWidget::reloadEntryTable()
     nameEdit_->blockSignals(true);
     nameEdit_->setText(s.name);
     nameEdit_->blockSignals(false);
+    groupEdit_->blockSignals(true);
+    groupEdit_->setText(s.group);
+    groupEdit_->blockSignals(false);
     urlEdit_->blockSignals(true);
     urlEdit_->setText(s.url);
     urlEdit_->blockSignals(false);
+    autoRefreshCheck_->blockSignals(true);
+    autoRefreshCheck_->setChecked(s.autoRefresh);
+    autoRefreshCheck_->blockSignals(false);
+    refreshSpin_->blockSignals(true);
+    refreshSpin_->setValue(s.refreshMinutes);
+    refreshSpin_->blockSignals(false);
+
     btnRefreshRemote_->setEnabled(s.remote);
     urlEdit_->setEnabled(s.remote);
+    autoRefreshCheck_->setEnabled(s.remote);
+    refreshSpin_->setEnabled(s.remote);
 
     for (const auto& e : s.entries) {
         const int r = entryTable_->rowCount();
@@ -246,7 +320,9 @@ void HostsManagerWidget::reloadEntryTable()
 
 int HostsManagerWidget::currentSchemeIndex() const
 {
-    return schemeList_ ? schemeList_->currentRow() : -1;
+    if (!schemeList_) return -1;
+    auto* it = schemeList_->currentItem();
+    return it ? it->data(Qt::UserRole).toInt() : -1;
 }
 
 void HostsManagerWidget::onSelectScheme(int row)
@@ -257,9 +333,10 @@ void HostsManagerWidget::onSelectScheme(int row)
 
 void HostsManagerWidget::onSchemeItemChanged(QListWidgetItem* item)
 {
-    const int i = schemeList_->row(item);
+    const int i = item->data(Qt::UserRole).toInt();
     if (i < 0) return;
     schemes_[i].enabled = item->checkState() == Qt::Checked;
+    persistSchemes();
 }
 
 void HostsManagerWidget::onTableCellChanged(int row, int col)
@@ -276,6 +353,35 @@ void HostsManagerWidget::onTableCellChanged(int row, int col)
     } else if (col == 3) {
         e.comment = entryTable_->item(row, 3)->text().trimmed();
     }
+}
+
+void HostsManagerWidget::onGroupEdited(const QString& text)
+{
+    const int i = currentSchemeIndex();
+    if (i < 0) return;
+    schemes_[i].group = text.trimmed();
+    if (auto* it = schemeList_->item(i)) {
+        const QString grp = schemes_[i].group.isEmpty() ? QStringLiteral("未分组") : schemes_[i].group;
+        it->setText(QString("[%1] %2  [%3]").arg(grp, schemes_[i].name,
+                      schemes_[i].remote ? QStringLiteral("远程") : QStringLiteral("本地")));
+    }
+    persistSchemes();
+}
+
+void HostsManagerWidget::onAutoRefreshToggled(bool checked)
+{
+    const int i = currentSchemeIndex();
+    if (i < 0) return;
+    schemes_[i].autoRefresh = checked;
+    persistSchemes();
+}
+
+void HostsManagerWidget::onRefreshIntervalChanged(int minutes)
+{
+    const int i = currentSchemeIndex();
+    if (i < 0) return;
+    schemes_[i].refreshMinutes = minutes;
+    persistSchemes();
 }
 
 void HostsManagerWidget::onNewLocal()
@@ -361,47 +467,60 @@ void HostsManagerWidget::ensureNetwork()
     if (!nam_) nam_ = new QNetworkAccessManager(this);
 }
 
-void HostsManagerWidget::onRefreshRemote()
+void HostsManagerWidget::fetchRemoteAt(int index)
 {
-    const int i = currentSchemeIndex();
-    if (i < 0) return;
-    auto& s = schemes_[i];
+    if (index < 0 || index >= schemes_.size()) return;
+    auto& s = schemes_[index];
     ensureNetwork();
-    if (remoteReply_) {
-        remoteReply_->abort();
-        remoteReply_->deleteLater();
-        remoteReply_ = nullptr;
+    if (s.url.isEmpty()) {
+        setStatus("远程地址为空", false);
+        return;
     }
     const QUrl url(s.url);
-    if (s.url.isEmpty() || !url.isValid()) {
+    if (!url.isValid()) {
         setStatus("远程地址无效", false);
         return;
     }
+    setStatus(QStringLiteral("正在拉取「%1」…").arg(s.name));
+
     QNetworkRequest req(url);
     req.setHeader(QNetworkRequest::UserAgentHeader, "Mozilla/5.0 (Windows NT 10.0; Win64; x64) WeiYa");
-    remoteReply_ = nam_->get(req);
-    setStatus("正在拉取远程方案…");
-
-    connect(remoteReply_, &QNetworkReply::finished, this, [this]() {
-        auto* reply = remoteReply_;
-        remoteReply_ = nullptr;
-        if (!reply) return;
+    auto* reply = nam_->get(req);
+    connect(reply, &QNetworkReply::finished, this, [this, index, reply]() {
+        reply->deleteLater();
+        if (index < 0 || index >= schemes_.size()) return;
         const QByteArray data = reply->readAll();
         const bool ok = reply->error() == QNetworkReply::NoError;
-        const QString errStr = reply->errorString();
-        reply->deleteLater();
-
-        const int i = currentSchemeIndex();
-        if (!ok || i < 0) {
-            setStatus("远程拉取失败：" + errStr, false);
+        if (!ok) {
+            setStatus(QStringLiteral("「%1」拉取失败：%2")
+                          .arg(schemes_[index].name, reply->errorString()), false);
             return;
         }
         QList<treasure::HostEntry> entries;
         treasure::parseHostsText(QString::fromUtf8(data), entries);
-        schemes_[i].entries = entries;
+        schemes_[index].entries = entries;
+        schemes_[index].lastFetchedMs = QDateTime::currentMSecsSinceEpoch();
+        persistSchemes();
         reloadEntryTable();
-        setStatus(QStringLiteral("已更新 %1 条规则").arg(entries.size()));
+        setStatus(QStringLiteral("「%1」已更新 %2 条规则").arg(schemes_[index].name).arg(entries.size()));
     });
+}
+
+void HostsManagerWidget::onRefreshRemote()
+{
+    fetchRemoteAt(currentSchemeIndex());
+}
+
+void HostsManagerWidget::onTimerTick()
+{
+    const qint64 now = QDateTime::currentMSecsSinceEpoch();
+    for (int i = 0; i < schemes_.size(); ++i) {
+        auto& s = schemes_[i];
+        if (!s.remote || !s.enabled || !s.autoRefresh) continue;
+        const qint64 interval = qint64(s.refreshMinutes) * 60000;
+        if (interval <= 0) continue;
+        if (s.lastFetchedMs == 0 || now - s.lastFetchedMs >= interval) fetchRemoteAt(i);
+    }
 }
 
 void HostsManagerWidget::onApply()
@@ -510,8 +629,39 @@ void HostsManagerWidget::onImport()
 void HostsManagerWidget::onPreviewToggle()
 {
     preview_->setVisible(!preview_->isVisible());
-    if (preview_->isVisible())
-        preview_->setPlainText(treasure::renderCombined(schemes_));
+    if (preview_->isVisible()) preview_->setPlainText(treasure::renderCombined(schemes_));
+}
+
+void HostsManagerWidget::onToggleComment()
+{
+    const int i = currentSchemeIndex();
+    if (i < 0) return;
+    const int row = entryTable_->currentRow();
+    if (row < 0 || row >= schemes_[i].entries.size()) return;
+    auto& e = schemes_[i].entries[row];
+    e.enabled = !e.enabled;
+    entryTable_->blockSignals(true);
+    entryTable_->item(row, 0)->setCheckState(e.enabled ? Qt::Checked : Qt::Unchecked);
+    entryTable_->blockSignals(false);
+    persistSchemes();
+}
+
+void HostsManagerWidget::setSchemeEnabled(const QString& id, bool enabled)
+{
+    for (auto& s : schemes_) {
+        if (s.id == id) { s.enabled = enabled; break; }
+    }
+    reloadSchemeList();
+    persistSchemes();
+}
+
+void HostsManagerWidget::persistSchemes()
+{
+    QString err;
+    if (!treasure::saveSchemes(schemes_, &err)) {
+        setStatus("方案保存失败：" + err, false);
+    }
+    emit schemesChanged();
 }
 
 void HostsManagerWidget::setStatus(const QString& text, bool ok)

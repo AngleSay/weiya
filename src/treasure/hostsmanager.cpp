@@ -232,9 +232,13 @@ QString schemesToJson(const QList<HostScheme>& schemes)
         QJsonObject so;
         so[QStringLiteral("id")] = s.id;
         so[QStringLiteral("name")] = s.name;
+        so[QStringLiteral("group")] = s.group;
         so[QStringLiteral("remote")] = s.remote;
         so[QStringLiteral("url")] = s.url;
         so[QStringLiteral("enabled")] = s.enabled;
+        so[QStringLiteral("autoRefresh")] = s.autoRefresh;
+        so[QStringLiteral("refreshMinutes")] = s.refreshMinutes;
+        so[QStringLiteral("lastFetchedMs")] = static_cast<double>(s.lastFetchedMs);
 
         QJsonArray ea;
         for (const HostEntry& e : s.entries) {
@@ -269,9 +273,13 @@ bool schemesFromJson(const QString& json, QList<HostScheme>& schemes, QString* e
         HostScheme s;
         s.id = so[QStringLiteral("id")].toString();
         s.name = so[QStringLiteral("name")].toString();
+        s.group = so[QStringLiteral("group")].toString();
         s.remote = so[QStringLiteral("remote")].toBool();
         s.url = so[QStringLiteral("url")].toString();
         s.enabled = so[QStringLiteral("enabled")].toBool();
+        s.autoRefresh = so[QStringLiteral("autoRefresh")].toBool(false);
+        s.refreshMinutes = so[QStringLiteral("refreshMinutes")].toInt(30);
+        s.lastFetchedMs = static_cast<qint64>(so[QStringLiteral("lastFetchedMs")].toDouble(0));
 
         const QJsonArray ea = so[QStringLiteral("entries")].toArray();
         for (const QJsonValue& ev : ea) {
