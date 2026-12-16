@@ -165,6 +165,7 @@ void MainWindow::buildUi()
     // ---- 左侧导航栏（菜单）----
     auto* sideWidget = new QWidget(this);
     sideWidget->setObjectName("sidePanel");
+    sideWidget->setProperty("dragHandle", true);   // 侧栏空白处可拖动窗口（菜单列表等交互控件除外）
     auto* sideLayout = new QVBoxLayout(sideWidget);
     sideLayout->setContentsMargins(0, 0, 0, 0);
     sideLayout->setSpacing(0);
@@ -208,6 +209,7 @@ void MainWindow::buildUi()
     // ---- 右侧内容堆叠（顺序与左侧导航一一对应）----
     stack_ = new QStackedWidget(this);
     stack_->setObjectName("stackRoot");
+    stack_->setProperty("dragHandle", true);   // 右侧内容区空白处可拖动窗口（交互控件除外）
     stack_->addWidget(buildCleanPage());       // 0 电脑清理
     stack_->addWidget(buildProcessPage());     // 1 进程与启动
     appPanel_ = new AppPanel(this);
@@ -1056,13 +1058,27 @@ void MainWindow::appendLog(const QString& message)
 
 bool MainWindow::isDragHandle(QWidget* w) const
 {
+    // 明确可交互的控件不参与窗口拖动（避免拖动时误触按钮 / 滚动列表 / 输入框等）
+    static const QSet<QString> kInteractive = {
+        QStringLiteral("QPushButton"), QStringLiteral("QToolButton"), QStringLiteral("QAbstractButton"),
+        QStringLiteral("QLineEdit"), QStringLiteral("QTextEdit"), QStringLiteral("QPlainTextEdit"),
+        QStringLiteral("QTextBrowser"), QStringLiteral("QComboBox"), QStringLiteral("QCheckBox"),
+        QStringLiteral("QRadioButton"), QStringLiteral("QSlider"), QStringLiteral("QSpinBox"),
+        QStringLiteral("QDoubleSpinBox"), QStringLiteral("QDial"),
+        QStringLiteral("QListWidget"), QStringLiteral("QTreeWidget"), QStringLiteral("QTableWidget"),
+        QStringLiteral("QListView"), QStringLiteral("QTreeView"), QStringLiteral("QTableView"),
+        QStringLiteral("QAbstractItemView"), QStringLiteral("QScrollBar"), QStringLiteral("QTabBar"),
+        QStringLiteral("QSplitter"), QStringLiteral("QMenu"), QStringLiteral("QMenuBar"),
+        QStringLiteral("QScrollArea")
+    };
+
+    bool handle = false;
     while (w) {
-        // 窗口控制按钮不参与拖动
-        if (qobject_cast<QPushButton*>(w)) return false;
-        if (w->property("dragHandle").toBool()) return true;
+        if (kInteractive.contains(QString::fromLatin1(w->metaObject()->className()))) return false;
+        if (w->property("dragHandle").toBool()) handle = true;
         w = w->parentWidget();
     }
-    return false;
+    return handle;
 }
 
 void MainWindow::mousePressEvent(QMouseEvent* ev)
