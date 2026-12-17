@@ -1,6 +1,7 @@
 #pragma once
 #include <QAbstractTableModel>
 #include <QColor>
+#include <optional>
 #include "resultitem.h"
 
 namespace dc {
@@ -16,7 +17,7 @@ struct PieSlice {
 class ResultModel : public QAbstractTableModel {
     Q_OBJECT
 public:
-    enum Column { Check = 0, Name = 1, Pid = 2, Category = 3, Size = 4, LastUsed = 5, Advice = 6, Path = 7, Desc = 8 };
+    enum Column { Check = 0, Name = 1, Pid = 2, Category = 3, Size = 4, LastUsed = 5, Advice = 6, Path = 7, Desc = 8, Risk = 9 };
 
     explicit ResultModel(QObject* parent = nullptr);
 
@@ -27,14 +28,32 @@ public:
     bool setData(const QModelIndex& index, const QVariant& value, int role) override;
     QVariant headerData(int section, Qt::Orientation orientation, int role) const override;
 
+    // 供风险委托读取档位
+    static constexpr int RiskRole = Qt::UserRole + 1;
+
     void setItems(const QList<ResultItem>& items);
     void clear();
     void selectAll(bool on);
 
+    // 过滤条件：风险档位下拉、关键词、大类过滤
+    void setRiskFilter(std::optional<RiskLevel> level);
+    void setKeyword(const QString& keyword);
+    void setCategoryFilter(std::optional<dc::Category> cat);
+
+    bool isRowVisible(int row) const;
+    int  visibleRow(int sourceRow) const;  // 源行 → 可见行，不可见返回 -1
+    int  sourceRow(int visibleRow) const;  // 可见行 → 源行
+
+    QList<ResultItem> visibleItems() const;
     QList<ResultItem> selectedItems() const;
     qint64 selectedSize() const;
     qint64 totalSize() const;
     int totalCount() const { return items_.size(); }
+    int visibleCount() const { return visibleRows_.size(); }
+
+    // 排序方式
+    enum class SortKey { Size, LastUsed, Name, Risk };
+    void setSort(SortKey key, bool desc);
 
     // 按大类 / 子类 / 盘符聚合；driveFilter 为空表示全部磁盘
     QList<PieSlice> slicesByCategory(const QString& driveFilter = {}) const;
@@ -43,7 +62,16 @@ public:
     QStringList drives() const;
 
 private:
+    void rebuildVisible();
+    bool matchesFilter(const ResultItem& it) const;
+
     QList<ResultItem> items_;
+    QList<int> visibleRows_;
+    std::optional<RiskLevel> riskFilter_;
+    std::optional<dc::Category>   catFilter_;
+    QString keyword_;
+    SortKey sortKey_ = SortKey::Size;
+    bool    sortDesc_ = true;
 };
 
 } // namespace dc

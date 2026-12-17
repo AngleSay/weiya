@@ -1,4 +1,5 @@
 #include "hostsmanagerwidget.h"
+#include "apptheme.h"
 
 #include <QCheckBox>
 #include <QDateTime>
@@ -199,6 +200,8 @@ void HostsManagerWidget::buildUi()
     entryTable_->horizontalHeader()->setSectionResizeMode(1, QHeaderView::Stretch);
     entryTable_->horizontalHeader()->setSectionResizeMode(2, QHeaderView::Stretch);
     entryTable_->setSelectionBehavior(QAbstractItemView::SelectRows);
+    entryTable_->setSelectionMode(QAbstractItemView::SingleSelection);
+    entryTable_->setEditTriggers(QAbstractItemView::NoEditTriggers);
     entryTable_->verticalHeader()->setVisible(false);
     entryTable_->setStyleSheet(
         "QTableWidget { background-color: #1A232E; border: none; border-radius: 12px; color: #EDF2F7; gridline-color: rgba(255,255,255,0.06); }"
@@ -537,8 +540,10 @@ void HostsManagerWidget::onDeleteScheme()
 {
     const int i = currentSchemeIndex();
     if (i < 0) return;
-    const auto r = QMessageBox::question(
-        this, "删除方案", QStringLiteral("确定删除方案「%1」？").arg(schemes_[i].name));
+    auto* q = dc::makeMessageBox("question", this, "删除方案",
+        QStringLiteral("确定删除方案「%1」？").arg(schemes_[i].name));
+    const auto r = q->exec();
+    delete q;
     if (r != QMessageBox::Yes) return;
     schemes_.removeAt(i);
     reloadSchemeList();
@@ -569,7 +574,9 @@ void HostsManagerWidget::onClearEntries()
 {
     const int i = currentSchemeIndex();
     if (i < 0 || schemes_[i].entries.isEmpty()) return;
-    const auto r = QMessageBox::question(this, "清空规则", "确定清空当前方案的全部规则？");
+    auto* q = dc::makeMessageBox("question", this, "清空规则", "确定清空当前方案的全部规则？");
+    const auto r = q->exec();
+    delete q;
     if (r != QMessageBox::Yes) return;
     schemes_[i].entries.clear();
     reloadEntryTable();
@@ -647,28 +654,32 @@ void HostsManagerWidget::onApply()
         }
     }
     if (bad > 0) {
-        const auto r = QMessageBox::warning(
-            this, "规则校验",
-            QStringLiteral("有 %1 条规则的 IP 或主机名格式不合法，仍要继续应用吗？").arg(bad),
-            QMessageBox::Yes | QMessageBox::No);
+        auto* q = dc::makeMessageBox("warning", this, "规则校验",
+            QStringLiteral("有 %1 条规则的 IP 或主机名格式不合法，仍要继续应用吗？").arg(bad));
+        const auto r = q->exec();
+        delete q;
         if (r != QMessageBox::Yes) return;
     }
 
     QString err;
     if (!treasure::saveSchemes(schemes_, &err)) {
-        QMessageBox::warning(this, "保存失败", "方案保存失败：" + err);
+        auto* m = dc::makeMessageBox("warning", this, "保存失败", "方案保存失败：" + err, QMessageBox::Ok, QMessageBox::Ok);
+        m->exec(); delete m;
         return;
     }
     const QString content = treasure::renderCombined(schemes_);
     if (!treasure::writeSystemHosts(content, &err)) {
-        QMessageBox::warning(this, "应用失败",
-            "写入系统 hosts 失败：" + err + "\n请尝试以管理员身份运行 WeiYa。");
+        auto* m = dc::makeMessageBox("warning", this, "应用失败",
+            "写入系统 hosts 失败：" + err + "\n请尝试以管理员身份运行 WeiYa。", QMessageBox::Ok, QMessageBox::Ok);
+        m->exec(); delete m;
         setStatus("写入失败：" + err, false);
         return;
     }
     setStatus("已写入系统 hosts（已自动备份原文件）");
-    QMessageBox::information(this, "应用成功",
-        "已将启用方案合并写入系统 hosts。\n如需刷新解析缓存，可点击「刷新 DNS」。");
+    auto* m = dc::makeMessageBox("information", this, "应用成功",
+        "已将启用方案合并写入系统 hosts。\n如需刷新解析缓存，可点击「刷新 DNS」。",
+        QMessageBox::Ok, QMessageBox::Ok);
+    m->exec(); delete m;
 }
 
 void HostsManagerWidget::onFlushDns()
@@ -686,12 +697,14 @@ void HostsManagerWidget::onBackupNow()
     QString err;
     const QString path = treasure::backupSystemHosts(&err);
     if (path.isEmpty()) {
-        QMessageBox::warning(this, "备份失败", err);
+        auto* m = dc::makeMessageBox("warning", this, "备份失败", err, QMessageBox::Ok, QMessageBox::Ok);
+        m->exec(); delete m;
         setStatus("备份失败", false);
         return;
     }
-    QMessageBox::information(this, "备份成功",
-        QStringLiteral("当前系统 hosts 已备份到：\n%1").arg(path));
+    auto* m = dc::makeMessageBox("information", this, "备份成功",
+        QStringLiteral("当前系统 hosts 已备份到：\n%1").arg(path), QMessageBox::Ok, QMessageBox::Ok);
+    m->exec(); delete m;
     setStatus("已备份当前 hosts");
 }
 
@@ -702,13 +715,16 @@ void HostsManagerWidget::onExport()
     if (path.isEmpty()) return;
     QFile f(path);
     if (!f.open(QIODevice::WriteOnly | QIODevice::Text)) {
-        QMessageBox::warning(this, "导出失败", f.errorString());
+        auto* m = dc::makeMessageBox("warning", this, "导出失败", f.errorString(), QMessageBox::Ok, QMessageBox::Ok);
+        m->exec(); delete m;
         return;
     }
     f.write(treasure::schemesToJson(schemes_).toUtf8());
     f.close();
-    QMessageBox::information(this, "导出完成",
-        QStringLiteral("已导出 %1 套方案到：\n%2").arg(schemes_.size()).arg(path));
+    auto* m = dc::makeMessageBox("information", this, "导出完成",
+        QStringLiteral("已导出 %1 套方案到：\n%2").arg(schemes_.size()).arg(path),
+        QMessageBox::Ok, QMessageBox::Ok);
+    m->exec(); delete m;
 }
 
 void HostsManagerWidget::onImport()
@@ -719,7 +735,8 @@ void HostsManagerWidget::onImport()
     if (path.isEmpty()) return;
     QFile f(path);
     if (!f.open(QIODevice::ReadOnly)) {
-        QMessageBox::warning(this, "导入失败", f.errorString());
+        auto* m = dc::makeMessageBox("warning", this, "导入失败", f.errorString(), QMessageBox::Ok, QMessageBox::Ok);
+        m->exec(); delete m;
         return;
     }
     const QString text = QString::fromUtf8(f.readAll());
@@ -744,7 +761,8 @@ void HostsManagerWidget::onImport()
     QList<treasure::HostEntry> entries;
     treasure::parseHostsText(text, entries);
     if (entries.isEmpty()) {
-        QMessageBox::warning(this, "导入失败", "文件内容无法识别为方案 JSON 或 hosts 规则。");
+        auto* m = dc::makeMessageBox("warning", this, "导入失败", "文件内容无法识别为方案 JSON 或 hosts 规则。", QMessageBox::Ok, QMessageBox::Ok);
+        m->exec(); delete m;
         return;
     }
     int idx = currentSchemeIndex();

@@ -4,6 +4,7 @@
 #include <QSet>
 #include <QStringList>
 #include <QPoint>
+#include <QRect>
 #include <QFutureWatcher>
 #include <atomic>
 #include "resultitem.h"
@@ -15,11 +16,13 @@ class QPushButton;
 class QLabel;
 class QTableView;
 class QComboBox;
+class QLineEdit;
 class QTimer;
 class QListWidget;
 class QStackedWidget;
 class QFrame;
 class QMouseEvent;
+class QEvent;
 class QSystemTrayIcon;
 class QMenu;
 
@@ -46,6 +49,7 @@ signals:
 private slots:
     void onScan();
     void onClean();
+    void onSafeClean();
     void onSelectAll(int state);
     void onSelectAllSub(int state);
     void onKillProcess();
@@ -72,14 +76,29 @@ private:
     void appendLog(const QString& message);
     void buildTray();
     void refreshTrayMenu();
+    // 点击行后切换该行勾选状态；idx 为被点击的任意列
+    void toggleCheck(ResultModel* model, const QModelIndex& idx);
 
 protected:
     void mousePressEvent(QMouseEvent* ev) override;
     void mouseMoveEvent(QMouseEvent* ev) override;
     void mouseReleaseEvent(QMouseEvent* ev) override;
     void mouseDoubleClickEvent(QMouseEvent* ev) override;
+    bool eventFilter(QObject* obj, QEvent* ev) override;
 
 private:
+    // 命中检测：根据指针位置判断属于哪条边缘/角（返回 Qt::Edge 位掩码）
+    int  edgeAt(const QPoint& pos) const;
+    // 根据命中边缘更新鼠标指针样式（可同时作用于目标子控件，避免被子控件光标覆盖）
+    void updateResizeCursor(int edges, QWidget* target = nullptr);
+    // 按下边缘后拖动调整窗口大小
+    void doResize(const QPoint& globalPos);
+    // 从事件里取指针相对主窗口的位置
+    QPoint windowPos(QObject* obj, QMouseEvent* ev) const;
+    // 在窗口层处理一次边缘缩放鼠标事件（press/move/release/hover），返回是否已消费
+    bool handleResizeEvent(QObject* obj, QMouseEvent* ev);
+    // 递归给子树所有控件安装事件过滤器
+    void installEventFilterOnSubtree(QObject* root);
     // 为卡片挂柔和投影（QSS 不支持 box-shadow，统一用图形特效实现浮起感）。
     void attachCardShadow(QWidget* root);
     // 判断按下位置是否位于可拖动手柄（标题栏 / 品牌区），按钮除外
@@ -109,6 +128,10 @@ private:
     PieChartWidget* pie_      = nullptr;
     QComboBox* comboDim      = nullptr;
     QComboBox* comboDrive     = nullptr;
+    QComboBox* comboRisk      = nullptr;
+    QComboBox* comboSort      = nullptr;
+    QLineEdit* searchEdit_    = nullptr;
+    QPushButton* btnSafeClean = nullptr;
     QWidget*   emptyState_    = nullptr;
     QWidget*   procEmptyState_ = nullptr;
 
@@ -143,6 +166,12 @@ private:
     std::atomic<int> scanDone_{0};
     int scanTotal_ = 0;
     QStringList monitorLog_;
+
+    // 无边框边缘缩放状态
+    int  resizeEdges_ = 0;        // 当前命中的 Qt::Edge 位掩码
+    QRect resizeStartGeom_;       // 按下瞬间的窗口几何
+    QPoint resizeStartGlobal_;    // 按下瞬间的全局指针位置
+    bool  resizing_ = false;
 };
 
 } // namespace dc

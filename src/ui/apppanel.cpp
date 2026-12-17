@@ -1,4 +1,5 @@
 #include "apppanel.h"
+#include "apptheme.h"
 #include "filesystemutil.h"
 #include "scanner/installedappscanner.h"
 #include "cleaner/uninstaller.h"
@@ -208,36 +209,42 @@ void AppPanel::onUninstall()
 {
     const int row = table_->currentIndex().row();
     if (row < 0 || row >= shownItems_.size()) {
-        QMessageBox::information(this, "卸载软件", "请先在列表中选中一个软件。");
+        auto* m = dc::makeMessageBox("information", this, "卸载软件", "请先在列表中选中一个软件。", QMessageBox::Ok, QMessageBox::Ok);
+        m->exec(); delete m;
         return;
     }
 
     const ResultItem app = shownItems_.at(row);
     if (app.uninstallCmd.trimmed().isEmpty()) {
-        QMessageBox::warning(this, "无法卸载",
-            "该软件未提供官方卸载命令，可能为绿色软件或系统组件，可手动定位安装目录删除。");
+        auto* m = dc::makeMessageBox("warning", this, "无法卸载",
+            "该软件未提供官方卸载命令，可能为绿色软件或系统组件，可手动定位安装目录删除。",
+            QMessageBox::Ok, QMessageBox::Ok);
+        m->exec(); delete m;
         return;
     }
 
-    const auto r1 = QMessageBox::question(
-        this, "卸载软件",
+    auto* q1 = dc::makeMessageBox("question", this, "卸载软件",
         QString("即将调用「%1」的官方卸载向导。\n\n"
                 "请在向导中按提示完成卸载，本工具不会直接删除程序文件。\n\n"
                 "是否现在启动卸载向导？").arg(app.entryName));
+    const auto r1 = q1->exec();
+    delete q1;
     if (r1 != QMessageBox::Yes) return;
 
     Uninstaller uninstaller;
     if (!uninstaller.runOfficialUninstall(app)) {
-        QMessageBox::warning(this, "启动失败", "未能启动官方卸载器，请检查软件是否已被删除。");
+        auto* m = dc::makeMessageBox("warning", this, "启动失败", "未能启动官方卸载器，请检查软件是否已被删除。", QMessageBox::Ok, QMessageBox::Ok);
+        m->exec(); delete m;
         return;
     }
     statusLabel_->setText("已启动卸载向导：" + app.entryName);
 
-    const auto r2 = QMessageBox::question(
-        this, "清理残留",
+    auto* q2 = dc::makeMessageBox("question", this, "清理残留",
         "在向导中完成卸载后，回到本窗口点击「是」，即可清理该软件的残留项：\n"
         "注册表卸载项、缓存/配置目录、开始菜单快捷方式、开机启动项。\n\n"
         "个人文档、桌面、下载、图片等目录不受影响。");
+    const auto r2 = q2->exec();
+    delete q2;
     if (r2 != QMessageBox::Yes) return;
 
     const CleanReport report = uninstaller.purgeResidual(app);
@@ -246,9 +253,11 @@ void AppPanel::onUninstall()
     if (report.freedBytes > 0) msg += QString("，释放 %1").arg(fsutil::formatSize(report.freedBytes));
 
     if (report.failed > 0) {
-        QMessageBox::warning(this, "清理残留", msg + "\n\n部分项目被占用或受保护，可稍后重试。");
+        auto* m = dc::makeMessageBox("warning", this, "清理残留", msg + "\n\n部分项目被占用或受保护，可稍后重试。", QMessageBox::Ok, QMessageBox::Ok);
+        m->exec(); delete m;
     } else {
-        QMessageBox::information(this, "清理残留", msg);
+        auto* m = dc::makeMessageBox("information", this, "清理残留", msg, QMessageBox::Ok, QMessageBox::Ok);
+        m->exec(); delete m;
     }
     reload();
 }

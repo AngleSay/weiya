@@ -4,6 +4,7 @@
 #include <QDir>
 #include <QFileInfo>
 #include <QDateTime>
+#include <QHash>
 #include <vector>
 #include <algorithm>
 #include <stack>
@@ -20,11 +21,13 @@ SubCategory generation(qint64 ageDays, int active, int low, int old)
     return SubCategory::IdleStale;
 }
 
-struct Entry {
+// 目录级聚合条目：把同一父目录下的闲置文件合并为一条，减少刷屏
+struct DirAgg {
     QString  path;
     qint64   size = 0;
-    QDateTime time;
+    QDateTime lastUsed;
     qint64   ageDays = 0;
+    int      count = 0;
 };
 
 } // namespace
@@ -32,7 +35,7 @@ struct Entry {
 void IdleFileScanner::scan(QList<ResultItem>& out, ProgressCb cb)
 {
     const QDateTime now = QDateTime::currentDateTime();
-    std::vector<Entry> all;
+    QHash<QString, DirAgg> agg;
     constexpr int kMaxDepth = 8;
     long long visited = 0;
 
@@ -58,35 +61,40 @@ void IdleFileScanner::scan(QList<ResultItem>& out, ProgressCb cb)
                 }
                 if (fi.size() < minBytes_) continue;
 
-                // 访问时间优先；不可用时退回修改时间
                 QDateTime t = fi.lastRead();
                 if (!t.isValid()) t = fi.lastModified();
                 if (!t.isValid()) continue;
 
-                // 距今天数（now - t），过去时间为正
                 qint64 age = t.date().daysTo(now.date());
                 if (age < 0) age = 0;
 
-                Entry e;
-                e.path = fi.absoluteFilePath();
-                e.size = fi.size();
-                e.time = t;
-                e.ageDays = age;
-                all.push_back(e);
+                // 聚合到父目录级
+                const QString parent = fi.absolutePath();
+                DirAgg& a = agg[parent];
+                a.path = parent;
+                a.size += fi.size();
+                ++a.count;
+                if (!a.lastUsed.isValid() || t > a.lastUsed) {
+                    a.lastUsed = t;
+                    a.ageDays = age;
+                }
             }
             if (++visited % 200 == 0 && cb) cb(60);
         }
         if (cb) cb(60);
     }
 
+    std::vector<DirAgg> all;
+    for (const auto& a : agg) all.push_back(a);
+
     // 最久未使用优先
-    std::sort(all.begin(), all.end(), [](const Entry& a, const Entry& b) {
+    std::sort(all.begin(), all.end(), [](const DirAgg& a, const DirAgg& b) {
         return a.ageDays > b.ageDays;
     });
 
     const int n = std::min<int>(topN_, all.size());
     for (int i = 0; i < n; ++i) {
-        const Entry& e = all[i];
+        const DirAgg& e = all[i];
         const SubCategory sub = generation(e.ageDays, activeDays_, lowDays_, oldDays_);
         if (!isEnabled(sub)) continue;
 
@@ -95,11 +103,11 @@ void IdleFileScanner::scan(QList<ResultItem>& out, ProgressCb cb)
         item.subCategory = sub;
         item.path        = e.path;
         item.sizeBytes   = e.size;
+        item.isDirectory = true;
         item.drive       = fsutil::driveOf(e.path);
-        item.lastUsed    = e.time;
-        item.description = QString("%1（%2 天未使用）")
-            .arg(subCategoryName(sub))
-            .arg(e.ageDays);
+        item.lastUsed    = e.lastUsed;
+        item.description = QString("%1（%2 项，%3 天未使用）")
+            .arg(subCategoryName(sub)).arg(e.count).arg(e.ageDays);
         out.push_back(item);
     }
     if (cb) cb(100);

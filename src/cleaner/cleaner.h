@@ -10,6 +10,7 @@ struct CleanReport {
     int       failed  = 0;
     qint64    freedBytes = 0;
     QStringList failedPaths;
+    QStringList failedReasons; // 与 failedPaths 一一对应的归因文案
 };
 
 // 执行清理：删除勾选的文件 / 目录；结束进程；禁用启动项。

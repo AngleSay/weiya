@@ -3,6 +3,7 @@
 #include <QDateTime>
 #include <QDir>
 #include <QFile>
+#include <QIcon>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
@@ -13,6 +14,7 @@
 #include "apptheme.h"
 #include "theme.h"
 #include "filesystemutil.h"
+#include "splashscreen.h"
 #include "ruleconfig.h"
 #include "cleaner/cleaner.h"
 #include "scanner/basescanner.h"
@@ -221,6 +223,7 @@ int main(int argc, char* argv[])
     QApplication app(argc, argv);
     QApplication::setApplicationName("WeiYa");
     QApplication::setOrganizationName("WeiYa");
+    QApplication::setWindowIcon(QIcon(QStringLiteral(":/icons/app_icon.png")));
 
     QCommandLineParser parser;
     parser.setApplicationDescription("WeiYa - 本地磁盘清理工具（命令行模式）");
@@ -254,8 +257,22 @@ int main(int argc, char* argv[])
     const dc::ThemeConfig cfg = dc::ThemeConfig::load();
     dc::applyTheme(app, cfg);
 
+    // 启动闪屏：照片背景 + 进度动画，主窗口就绪后淡出。
+    // 堆对象 + WA_DeleteOnClose：淡出结束由事件循环安全回收，避免与栈析构双重释放。
+    auto* splash = new dc::SplashScreen;
+    splash->show();
+    splash->setProgress(25, QStringLiteral("正在加载界面…"));
+    QApplication::processEvents();
+
     dc::MainWindow window;
+    splash->setProgress(70, QStringLiteral("正在初始化功能模块…"));
+    QApplication::processEvents();
+
     window.show();
+    splash->setProgress(100, QStringLiteral("准备好了"));
+
+    // 主窗口显示后淡出闪屏
+    splash->fadeOut();
 
     // 隐藏参数：启动后自动执行一次扫描（用于演示与界面验证）
     if (parser.isSet("auto-scan")) {

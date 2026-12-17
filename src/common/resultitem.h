@@ -68,6 +68,23 @@ enum class Advice {
     Caution   // 未知 / 普通进程，由人工判断
 };
 
+// 风险档位：决定是否默认勾选、可否勾选以及列表标签
+enum class RiskLevel {
+    Safe,      // 可再生缓存 / 失效快捷方式等，删除后自动重建，可默认清理
+    Caution,   // 需人工确认：闲置文件、大文件、重复文件、可禁用代理等
+    Locked     // 红线：个人资料 / 系统关键，不参与自动清理，不可勾选
+};
+
+// 清理失败归因（供结果文案给出对应建议）
+enum class FailReason {
+    None = 0,
+    InUse,       // 文件被进程占用
+    Permission,  // 权限不足，需管理员
+    Missing,     // 已不存在
+    Protected,   // 被规则保护
+    Unknown
+};
+
 // 单条扫描结果
 struct ResultItem {
     Category    category   = Category::JunkFile;
@@ -93,11 +110,18 @@ struct ResultItem {
     QString  regKey;         // 卸载注册表完整键路径（残留清理定位用）
     QStringList residualDirs; // 卸载后可能残留的缓存 / 配置目录
     Advice   advice = Advice::Caution; // 建议级别
+    RiskLevel risk = RiskLevel::Caution; // 风险档位（扫描归一时计算）
+    QString  riskReason;     // 一句话风险理由，展示在说明/悬浮提示
+    FailReason failReason = FailReason::None; // 清理失败归因（cleaner 回填）
 };
 
 QString categoryName(Category category);
 QString subCategoryName(SubCategory sub);
 QColor  subCategoryColor(SubCategory sub);
 QString adviceName(Advice advice);
+
+QString riskName(RiskLevel level);
+QColor   riskColor(RiskLevel level);
+QString failReasonText(FailReason reason);
 
 } // namespace dc

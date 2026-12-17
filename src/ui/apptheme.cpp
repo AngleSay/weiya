@@ -3,6 +3,8 @@
 
 #include <QApplication>
 #include <QFont>
+#include <QHash>
+#include <QPushButton>
 #include <QStringList>
 #include <QFile>
 #include <QPainter>
@@ -148,6 +150,17 @@ QCheckBox::indicator:checked {
     background-color: %1;
     border-color: %1;
     image: url(:/icons/check.svg);
+}
+QCheckBox::indicator:disabled {
+    background-color: #1D2731;
+    border-color: rgba(255, 255, 255, 0.08);
+}
+
+/* 表格内由委托绘制的勾选框：保证指示器有明确底色与可点热区，
+   避免全局面板底色透出来导致勾选状态看不清 / 点击反馈不明显。 */
+QTableView, QTreeView, QListView,
+QTableWidget, QTreeWidget, QListWidget {
+    show-decoration-selected: 1;
 }
 
 /* ============ 表格 ============ */
@@ -365,6 +378,23 @@ QFrame#statusCard {
     border: 1px solid rgba(255, 255, 255, 0.09);
     border-radius: 12px;
 }
+
+/* ============ 消息框（确认 / 提示 / 警告，跟随暗色主题） ============ */
+QMessageBox {
+    background-color: #1B2530;
+}
+QMessageBox QLabel {
+    background-color: transparent;
+    color: #EDF2F7;
+    font-size: 13px;
+}
+QMessageBox QDialogButtonBox {
+    background-color: transparent;
+}
+QMessageBox QPushButton {
+    min-width: 76px;
+    padding: 7px 18px;
+}
 )").arg(primary, dark);
 }
 
@@ -375,6 +405,46 @@ void applyTheme(QApplication& app, const ThemeConfig& cfg)
     font.setPointSize(13);
     app.setFont(font);
     app.setStyleSheet(buildStyleSheet(cfg));
+}
+
+namespace {
+} // namespace
+
+QMessageBox* makeMessageBox(const char* type, QWidget* parent,
+                            const QString& title, const QString& text,
+                            QMessageBox::StandardButtons buttons,
+                            QMessageBox::StandardButton def)
+{
+    auto* box = new QMessageBox(parent);
+    box->setAttribute(Qt::WA_DeleteOnClose, false);
+    box->setWindowTitle(title);
+    box->setText(text);
+
+    QMessageBox::Icon icon = QMessageBox::Information;
+    if (qstrcmp(type, "question") == 0) icon = QMessageBox::Question;
+    else if (qstrcmp(type, "warning") == 0) icon = QMessageBox::Warning;
+    else if (qstrcmp(type, "critical") == 0) icon = QMessageBox::Critical;
+    box->setIcon(icon);
+
+    box->setStandardButtons(buttons);
+    box->setDefaultButton(def);
+
+    // 覆盖标准按钮为中文，避免系统语言导致的 Yes / No / OK
+    struct Label { QMessageBox::StandardButton btn; QString text; };
+    const Label labels[] = {
+        {QMessageBox::Ok, QStringLiteral("确定")},
+        {QMessageBox::Yes, QStringLiteral("是")},
+        {QMessageBox::No, QStringLiteral("否")},
+        {QMessageBox::Cancel, QStringLiteral("取消")},
+        {QMessageBox::Save, QStringLiteral("保存")},
+        {QMessageBox::Discard, QStringLiteral("丢弃")},
+    };
+    for (const auto& l : labels) {
+        if (buttons & l.btn) {
+            if (auto* b = box->button(l.btn)) b->setText(l.text);
+        }
+    }
+    return box;
 }
 
 } // namespace dc

@@ -1,4 +1,5 @@
 #include "phonegeneratorwidget.h"
+#include "apptheme.h"
 
 #include <QApplication>
 #include <QCheckBox>
@@ -103,14 +104,16 @@ void PhoneGeneratorWidget::onGenerate()
         }
     }
     if (carriers.isEmpty()) {
-        QMessageBox::information(this, "提示", "请至少勾选一个运营商。");
+        auto* m = dc::makeMessageBox("information", this, "提示", "请至少勾选一个运营商。", QMessageBox::Ok, QMessageBox::Ok);
+        m->exec(); delete m;
         return;
     }
 
     const QList<treasure::GeneratedNumber> fresh =
         treasure::generateNumbers(carriers, spinCount_->value(), used_);
     if (fresh.isEmpty()) {
-        QMessageBox::warning(this, "生成失败", "号码资源冲突，请减少生成数量后重试。");
+        auto* m = dc::makeMessageBox("warning", this, "生成失败", "号码资源冲突，请减少生成数量后重试。", QMessageBox::Ok, QMessageBox::Ok);
+        m->exec(); delete m;
         return;
     }
     generated_.append(fresh);
@@ -133,20 +136,24 @@ void PhoneGeneratorWidget::renderNumbers()
 void PhoneGeneratorWidget::onCopy()
 {
     if (generated_.isEmpty()) {
-        QMessageBox::information(this, "提示", "暂无可复制的号码，请先生成。");
+        auto* m = dc::makeMessageBox("information", this, "提示", "暂无可复制的号码，请先生成。", QMessageBox::Ok, QMessageBox::Ok);
+        m->exec(); delete m;
         return;
     }
     QStringList lines;
     for (const treasure::GeneratedNumber& g : generated_) lines << g.number;
     QApplication::clipboard()->setText(lines.join("\n"));
-    QMessageBox::information(this, "复制成功",
-        QStringLiteral("已复制 %1 个号码到剪贴板。").arg(generated_.size()));
+    auto* m = dc::makeMessageBox("information", this, "复制成功",
+        QStringLiteral("已复制 %1 个号码到剪贴板。").arg(generated_.size()),
+        QMessageBox::Ok, QMessageBox::Ok);
+    m->exec(); delete m;
 }
 
 void PhoneGeneratorWidget::onExportCsv()
 {
     if (generated_.isEmpty()) {
-        QMessageBox::information(this, "提示", "暂无可导出的号码，请先生成。");
+        auto* m = dc::makeMessageBox("information", this, "提示", "暂无可导出的号码，请先生成。", QMessageBox::Ok, QMessageBox::Ok);
+        m->exec(); delete m;
         return;
     }
     const QString path = QFileDialog::getSaveFileName(
@@ -155,7 +162,8 @@ void PhoneGeneratorWidget::onExportCsv()
 
     QFile f(path);
     if (!f.open(QIODevice::WriteOnly | QIODevice::Text)) {
-        QMessageBox::warning(this, "导出失败", "无法写入文件：" + path);
+        auto* m = dc::makeMessageBox("warning", this, "导出失败", "无法写入文件：" + path, QMessageBox::Ok, QMessageBox::Ok);
+        m->exec(); delete m;
         return;
     }
     // 写 UTF-8 BOM，保证 Excel 打开中文不乱码
@@ -169,8 +177,10 @@ void PhoneGeneratorWidget::onExportCsv()
         ts << i + 1 << ',' << g.number << ',' << g.carrierName << ',' << now << '\n';
     }
     f.close();
-    QMessageBox::information(this, "导出完成",
-        QStringLiteral("已导出 %1 个号码到：\n%2").arg(generated_.size()).arg(path));
+    auto* m = dc::makeMessageBox("information", this, "导出完成",
+        QStringLiteral("已导出 %1 个号码到：\n%2").arg(generated_.size()).arg(path),
+        QMessageBox::Ok, QMessageBox::Ok);
+    m->exec(); delete m;
 }
 
 void PhoneGeneratorWidget::onClear()

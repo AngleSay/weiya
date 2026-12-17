@@ -1,5 +1,7 @@
 #include "profilepanel.h"
 #include "resultmodel.h"
+#include "checkdelegate.h"
+#include "apptheme.h"
 #include "filesystemutil.h"
 #include "resultitem.h"
 #include "scanner/protecteddatascanner.h"
@@ -78,17 +80,22 @@ void ProfilePanel::buildUi()
     table_->setAlternatingRowColors(true);
     table_->setModel(model_);
     table_->setSelectionBehavior(QAbstractItemView::SelectRows);
+    table_->setSelectionMode(QAbstractItemView::ExtendedSelection);
+    table_->setEditTriggers(QAbstractItemView::NoEditTriggers);
     table_->horizontalHeader()->setStretchLastSection(true);
     table_->setColumnWidth(0, 50);
     table_->setColumnWidth(2, 110);
     table_->setColumnWidth(3, 90);
     table_->setColumnWidth(4, 100);
+    table_->setItemDelegateForColumn(ResultModel::Check,
+        new CheckDelegate(QColor("#1296DB"), table_));
     auto* hfProf = table_->horizontalHeader();
     hfProf->setSectionResizeMode(ResultModel::Path, QHeaderView::Stretch);
     hfProf->setSectionResizeMode(ResultModel::Desc, QHeaderView::Stretch);
     // 个人资料页不需要 PID / 建议列
     table_->hideColumn(1);
     table_->hideColumn(5);
+    table_->verticalHeader()->setDefaultSectionSize(34);
 
     auto* tableCard = new QFrame;
     tableCard->setObjectName("card");
@@ -103,6 +110,14 @@ void ProfilePanel::buildUi()
     connect(btnCopy_, &QPushButton::clicked, this, &ProfilePanel::onCopyPath);
     connect(btnRemove_, &QPushButton::clicked, this, &ProfilePanel::onRemoveSelected);
     connect(btnExport_, &QPushButton::clicked, this, &ProfilePanel::onExport);
+    // 点击整行任意位置即切换该行勾选
+    connect(table_, &QTableView::clicked, this, [this](const QModelIndex& idx) {
+        if (!idx.isValid()) return;
+        const auto cur = static_cast<Qt::CheckState>(
+            model_->data(model_->index(idx.row(), ResultModel::Check), Qt::CheckStateRole).toInt());
+        const Qt::CheckState next = (cur == Qt::Checked) ? Qt::Unchecked : Qt::Checked;
+        model_->setData(model_->index(idx.row(), ResultModel::Check), next, Qt::CheckStateRole);
+    });
 
     onRefresh();
 }
@@ -133,7 +148,8 @@ void ProfilePanel::onLocate()
 {
     const QList<ResultItem> sel = selectedItems();
     if (sel.isEmpty()) {
-        QMessageBox::information(this, "提示", "请先勾选要定位的条目。");
+        auto* m = dc::makeMessageBox("information", this, "提示", "请先勾选要定位的条目。", QMessageBox::Ok, QMessageBox::Ok);
+        m->exec(); delete m;
         return;
     }
     const QString path = sel.first().path;
@@ -148,7 +164,8 @@ void ProfilePanel::onOpen()
 {
     const QList<ResultItem> sel = selectedItems();
     if (sel.isEmpty()) {
-        QMessageBox::information(this, "提示", "请先勾选要打开的条目。");
+        auto* m = dc::makeMessageBox("information", this, "提示", "请先勾选要打开的条目。", QMessageBox::Ok, QMessageBox::Ok);
+        m->exec(); delete m;
         return;
     }
     const QString dir = QFileInfo(sel.first().path).absolutePath();
@@ -159,7 +176,8 @@ void ProfilePanel::onCopyPath()
 {
     const QList<ResultItem> sel = selectedItems();
     if (sel.isEmpty()) {
-        QMessageBox::information(this, "提示", "请先勾选要复制路径的条目。");
+        auto* m = dc::makeMessageBox("information", this, "提示", "请先勾选要复制路径的条目。", QMessageBox::Ok, QMessageBox::Ok);
+        m->exec(); delete m;
         return;
     }
     QApplication::clipboard()->setText(sel.first().path);
@@ -169,16 +187,17 @@ void ProfilePanel::onRemoveSelected()
 {
     const QList<ResultItem> sel = selectedItems();
     if (sel.isEmpty()) {
-        QMessageBox::information(this, "提示", "请先勾选要删除的条目。");
+        auto* m = dc::makeMessageBox("information", this, "提示", "请先勾选要删除的条目。", QMessageBox::Ok, QMessageBox::Ok);
+        m->exec(); delete m;
         return;
     }
 
-    const int ret = QMessageBox::warning(
-        this, "确认删除",
+    auto* q = dc::makeMessageBox("warning", this, "确认删除",
         QString("将永久删除勾选的 %1 项个人资料，此操作不可恢复。\n"
                 "书签、密码、聊天记录等删除后无法找回，是否继续？")
-            .arg(sel.size()),
-        QMessageBox::Yes | QMessageBox::No, QMessageBox::No);
+            .arg(sel.size()));
+    const int ret = q->exec();
+    delete q;
     if (ret != QMessageBox::Yes) return;
 
     int ok = 0, fail = 0;
@@ -193,14 +212,16 @@ void ProfilePanel::onRemoveSelected()
 
     QString msg = QString("成功删除 %1 项，失败 %2 项。").arg(ok).arg(fail);
     if (!failed.isEmpty()) msg += "\n失败项：\n" + failed.join("\n");
-    QMessageBox::information(this, "删除完成", msg);
+    auto* m = dc::makeMessageBox("information", this, "删除完成", msg, QMessageBox::Ok, QMessageBox::Ok);
+    m->exec(); delete m;
     onRefresh();
 }
 
 void ProfilePanel::onExport()
 {
     if (model_->totalCount() == 0) {
-        QMessageBox::information(this, "提示", "当前没有可导出的条目。");
+        auto* m = dc::makeMessageBox("information", this, "提示", "当前没有可导出的条目。", QMessageBox::Ok, QMessageBox::Ok);
+        m->exec(); delete m;
         return;
     }
 
@@ -210,7 +231,8 @@ void ProfilePanel::onExport()
 
     QFile out(file);
     if (!out.open(QIODevice::WriteOnly | QIODevice::Text)) {
-        QMessageBox::warning(this, "导出失败", "无法写入所选文件。");
+        auto* m = dc::makeMessageBox("warning", this, "导出失败", "无法写入所选文件。", QMessageBox::Ok, QMessageBox::Ok);
+        m->exec(); delete m;
         return;
     }
 
@@ -239,7 +261,8 @@ void ProfilePanel::onExport()
     }
     out.close();
 
-    QMessageBox::information(this, "导出完成", "清单已导出到：\n" + file);
+    auto* m = dc::makeMessageBox("information", this, "导出完成", "清单已导出到：\n" + file, QMessageBox::Ok, QMessageBox::Ok);
+    m->exec(); delete m;
 }
 
 } // namespace dc

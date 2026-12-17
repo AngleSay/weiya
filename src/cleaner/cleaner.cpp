@@ -13,15 +13,31 @@
 #include <QRegularExpression>
 
 #ifdef _WIN32
-#ifndef _WIN32_DCOM
-#define _WIN32_DCOM
-#endif
 #include <windows.h>
 #include <tlhelp32.h>
 #include <shlobj.h>
+#include <QFileInfo>
+#include <QFile>
+#include <QDir>
+#include <QRegularExpression>
+#include <QRegularExpressionMatch>
 #endif
 
 namespace dc {
+
+namespace {
+// 依据失败表现做归因：区分占用 / 权限 / 不存在 / 保护
+FailReason diagnose(const QString& path, bool existedBefore)
+{
+    if (!existedBefore) return FailReason::Missing;
+    QFileInfo fi(path);
+    if (!fi.exists()) return FailReason::Missing;
+    const QFile::Permissions p = fi.permissions();
+    if (!(p & QFile::WriteUser)) return FailReason::Permission;
+    // 其余占用/锁定类失败归为占用
+    return FailReason::InUse;
+}
+} // namespace
 
 // 兜底保护：不允许删除系统关键位置 / 盘根目录
 static bool isProtected(const QString& path)
@@ -207,6 +223,7 @@ CleanReport Cleaner::clean(const QList<ResultItem>& items)
         if (isProtected(item.path)) {
             ++report.failed;
             report.failedPaths << item.path;
+            report.failedReasons << failReasonText(FailReason::Protected);
             continue;
         }
 
@@ -229,7 +246,9 @@ CleanReport Cleaner::clean(const QList<ResultItem>& items)
             report.freedBytes += item.sizeBytes;
         } else {
             ++report.failed;
+            const FailReason reason = diagnose(item.path, true);
             report.failedPaths << item.path;
+            report.failedReasons << failReasonText(reason);
         }
     }
     return report;

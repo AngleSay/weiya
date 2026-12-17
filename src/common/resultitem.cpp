@@ -115,4 +115,37 @@ QString adviceName(Advice advice)
     return "谨慎判断";
 }
 
+QString riskName(RiskLevel level)
+{
+    switch (level) {
+    case RiskLevel::Safe:    return "可安全清理";
+    case RiskLevel::Caution: return "谨慎确认";
+    case RiskLevel::Locked:  return "受保护";
+    }
+    return "谨慎确认";
+}
+
+QColor riskColor(RiskLevel level)
+{
+    switch (level) {
+    case RiskLevel::Safe:    return QColor("#26A69A");
+    case RiskLevel::Caution: return QColor("#FFA726");
+    case RiskLevel::Locked:  return QColor("#8D9AA8");
+    }
+    return QColor("#BDBDBD");
+}
+
+QString failReasonText(FailReason reason)
+{
+    switch (reason) {
+    case FailReason::InUse:      return "文件被占用，关闭相关应用后重试";
+    case FailReason::Permission: return "权限不足，建议以管理员身份运行";
+    case FailReason::Missing:    return "文件已不存在";
+    case FailReason::Protected:  return "受系统保护，已跳过";
+    case FailReason::Unknown:    return "清理失败";
+    case FailReason::None:       return "";
+    }
+    return "清理失败";
+}
+
 } // namespace dc

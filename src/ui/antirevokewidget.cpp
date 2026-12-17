@@ -1,4 +1,5 @@
 #include "antirevokewidget.h"
+#include "apptheme.h"
 
 #include <QCheckBox>
 #include <QFileDialog>
@@ -332,14 +333,17 @@ void AntiRevokeWidget::installPatch(const QString& appKey)
 
     const QStringList procs = treasure::guardProcessesFor(appKey);
     if (treasure::isAnyProcessRunning(procs)) {
-        QMessageBox::warning(this, "无法安装",
-            QStringLiteral("检测到 %1 正在运行，请先完全退出后再安装补丁。").arg(procs.join(" / ")));
+        auto* m = dc::makeMessageBox("warning", this, "无法安装",
+            QStringLiteral("检测到 %1 正在运行，请先完全退出后再安装补丁。").arg(procs.join(" / ")),
+            QMessageBox::Ok, QMessageBox::Ok);
+        m->exec(); delete m;
         return;
     }
 
     const QStringList cats = selectedCategoryList(row);
     if (cats.isEmpty()) {
-        QMessageBox::information(this, "提示", "请先勾选要安装的功能。");
+        auto* m = dc::makeMessageBox("information", this, "提示", "请先勾选要安装的功能。", QMessageBox::Ok, QMessageBox::Ok);
+        m->exec(); delete m;
         return;
     }
 
@@ -347,14 +351,14 @@ void AntiRevokeWidget::installPatch(const QString& appKey)
     if (eit == evals_.constEnd()) return;
     const treasure::AppEval ev = eit.value();
 
-    const int ret = QMessageBox::question(
-        this, "确认安装防撤回",
+    auto* q = dc::makeMessageBox("question", this, "确认安装防撤回",
         QStringLiteral("将为 %1 安装所选功能：%2。\n\n"
                        "操作会修改应用目录下的 %3，已做备份并可随时还原；"
                        "安全软件提示时请选择放行。是否继续？")
             .arg(ev.appName, cats.join("、"),
-                 [&] { QStringList n; for (const auto& t : app.targets) n << t.name; return n.join("、"); }()),
-        QMessageBox::Yes | QMessageBox::No, QMessageBox::No);
+                 [&] { QStringList n; for (const auto& t : app.targets) n << t.name; return n.join("、"); }()));
+    const int ret = q->exec();
+    delete q;
     if (ret != QMessageBox::Yes) return;
 
     row->btnPatch->setEnabled(false);
@@ -433,13 +437,15 @@ void AntiRevokeWidget::restorePatch(const QString& appKey)
     const treasure::AppEval ev = eit.value();
 
     if (treasure::isAnyProcessRunning(treasure::guardProcessesFor(appKey))) {
-        QMessageBox::warning(this, "无法还原", "请先退出对应应用再还原备份。");
+        auto* m = dc::makeMessageBox("warning", this, "无法还原", "请先退出对应应用再还原备份。", QMessageBox::Ok, QMessageBox::Ok);
+        m->exec(); delete m;
         return;
     }
 
-    const int ret = QMessageBox::question(
-        this, "确认还原", QStringLiteral("将用备份还原 %1 的原始文件，是否继续？").arg(ev.appName),
-        QMessageBox::Yes | QMessageBox::No, QMessageBox::No);
+    auto* q = dc::makeMessageBox("question", this, "确认还原",
+        QStringLiteral("将用备份还原 %1 的原始文件，是否继续？").arg(ev.appName));
+    const int ret = q->exec();
+    delete q;
     if (ret != QMessageBox::Yes) return;
 
     log(QStringLiteral("==== 还原 %1 的备份 ====").arg(ev.appName));

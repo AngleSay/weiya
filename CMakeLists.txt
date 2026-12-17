@@ -18,6 +18,7 @@ set(SOURCES
     src/common/junkrules.cpp
     src/common/resultitem.cpp
     src/common/processadvice.cpp
+    src/common/riskassessor.cpp
     src/common/systeminfo.cpp
     src/common/ruleconfig.cpp
     src/scanner/emptyfolderscanner.cpp
@@ -45,6 +46,9 @@ set(SOURCES
     src/ui/mainwindow.cpp
     src/ui/resultmodel.cpp
     src/ui/mutedtextdelegate.cpp
+    src/ui/checkdelegate.cpp
+    src/ui/riskdelegate.cpp
+    src/ui/splashscreen.cpp
     src/ui/profilepanel.cpp
     src/ui/searchpanel.cpp
     src/ui/apppanel.cpp
@@ -83,9 +87,11 @@ if(WIN32)
     target_link_libraries(WeiYa PRIVATE psapi Shell32 Ole32 version uuid taskschd)
 endif()
 
-# Windows 下构建为 GUI 子系统（不弹出控制台黑窗）
+# Windows 下把多尺寸 ico 嵌入可执行文件（桌面快捷方式/任务栏图标），并构建为 GUI 子系统
 if(WIN32)
-    set_target_properties(WeiYa PROPERTIES WIN32_EXECUTABLE TRUE)
+    set_target_properties(WeiYa PROPERTIES
+        WIN32_EXECUTABLE TRUE
+        RC_ICONS "${CMAKE_CURRENT_SOURCE_DIR}/src/ui/resources/app.ico")
 endif()
 
 # 告警严格化

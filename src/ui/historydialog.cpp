@@ -1,4 +1,5 @@
 #include "historydialog.h"
+#include "apptheme.h"
 #include "cleaner/cleanhistory.h"
 #include "filesystemutil.h"
 
@@ -89,7 +90,8 @@ void HistoryDialog::exportCsv()
 
     QFile f(path);
     if (!f.open(QIODevice::WriteOnly | QIODevice::Text)) {
-        QMessageBox::warning(this, "导出失败", "无法写入文件：" + path);
+        auto* m = dc::makeMessageBox("warning", this, "导出失败", "无法写入文件：" + path, QMessageBox::Ok, QMessageBox::Ok);
+        m->exec(); delete m;
         return;
     }
     QTextStream ts(&f);
@@ -106,14 +108,16 @@ void HistoryDialog::exportCsv()
            << it->freedBytes << ",\""
            << parts.join("；").replace("\"", "\"\"") << "\"\n";
     }
-    QMessageBox::information(this, "导出完成", "已导出到：" + path);
+    auto* m = dc::makeMessageBox("information", this, "导出完成", "已导出到：" + path, QMessageBox::Ok, QMessageBox::Ok);
+    m->exec(); delete m;
 }
 
 void HistoryDialog::clearAll()
 {
-    const int ret = QMessageBox::question(
-        this, "清空记录", "确定清空全部清理记录？此操作只删除历史数据，不影响已清理的文件。",
-        QMessageBox::Yes | QMessageBox::No, QMessageBox::No);
+    auto* q = dc::makeMessageBox("question", this, "清空记录",
+        "确定清空全部清理记录？此操作只删除历史数据，不影响已清理的文件。");
+    const int ret = q->exec();
+    delete q;
     if (ret != QMessageBox::Yes) return;
     CleanHistory::clear();
     reload();
