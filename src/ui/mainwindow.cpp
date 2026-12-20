@@ -1135,7 +1135,10 @@ void MainWindow::onKillProcess()
         if (it.category == Category::RunningProcess) procs << it;
     }
     if (procs.isEmpty()) {
-        auto* m = dc::makeMessageBox("information", this, "提示", "请先勾选要结束的进程。", QMessageBox::Ok, QMessageBox::Ok);
+        const QString text = sel.isEmpty()
+            ? "请先勾选要结束的进程。"
+            : "勾选的条目不是运行进程，请在分类为「运行进程」的行勾选后再结束。";
+        auto* m = dc::makeMessageBox("information", this, "提示", text, QMessageBox::Ok, QMessageBox::Ok);
         m->exec();
         delete m;
         return;
@@ -1181,7 +1184,10 @@ void MainWindow::onDisableStartup()
         if (it.category == Category::StartupEntry) startups << it;
     }
     if (startups.isEmpty()) {
-        auto* m = dc::makeMessageBox("information", this, "提示", "请先勾选要禁用的启动项。", QMessageBox::Ok, QMessageBox::Ok);
+        const QString text = sel.isEmpty()
+            ? "请先勾选要禁用的启动项。"
+            : "勾选的条目不是启动项，请在分类为「启动项」的行勾选后再禁用。";
+        auto* m = dc::makeMessageBox("information", this, "提示", text, QMessageBox::Ok, QMessageBox::Ok);
         m->exec();
         delete m;
         return;
