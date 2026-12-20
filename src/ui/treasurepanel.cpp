@@ -57,12 +57,13 @@ QString cacheFilePath()
     return base + QStringLiteral("/patch-cache.json");
 }
 
-// 可点击的功能卡片
+// 可点击的功能卡片（板面色 / 描边 / 圆角 / 悬停由全局 QSS #featureCard 统一）
 class FeatureCardFrame : public QFrame {
     Q_OBJECT
 public:
     explicit FeatureCardFrame(QWidget* parent = nullptr) : QFrame(parent)
     {
+        setAttribute(Qt::WA_StyledBackground, true);
         setCursor(Qt::PointingHandCursor);
         setObjectName("featureCard");
     }
@@ -74,30 +75,15 @@ protected:
         if (e->button() == Qt::LeftButton && rect().contains(e->pos())) emit clicked();
         QFrame::mouseReleaseEvent(e);
     }
-    void enterEvent(QEnterEvent* e) override
-    {
-        setStyleSheet("QFrame#featureCard { background: #1E2833; border: 1px solid rgba(255,255,255,0.16);"
-                      " border-radius: 14px; }");
-        QFrame::enterEvent(e);
-    }
-    void leaveEvent(QEvent* e) override
-    {
-        setStyleSheet("QFrame#featureCard { background: #171F29; border: 1px solid rgba(255,255,255,0.08);"
-                      " border-radius: 14px; }");
-        QFrame::leaveEvent(e);
-    }
 };
 
 } // namespace
 
 TreasurePanel::TreasurePanel(QWidget* parent) : QWidget(parent)
 {
-    setAttribute(Qt::WA_StyledBackground, false);
-    {
-        QPalette p = palette();
-        p.setColor(QPalette::Window, Qt::transparent);
-        setPalette(p);
-    }
+    // 面板自身透明由全局 QSS（pageRoot / 透明视口）接管；
+    // 子级卡片的 #card / #featureCard 样式背景需要 WA_StyledBackground 才会填充。
+    setAttribute(Qt::WA_StyledBackground, true);
     buildUi();
     refreshPatchInfo(false);
     refreshPatchInfo(true);
@@ -117,17 +103,21 @@ void TreasurePanel::buildUi()
     hint->setObjectName("secondary");
     layout->addWidget(hint);
 
-    // 补丁信息状态（细条）
-    auto* infoRow = new QHBoxLayout;
+    // 补丁信息状态条（统一卡片容器）
+    auto* infoCard = new QFrame;
+    infoCard->setAttribute(Qt::WA_StyledBackground, true);
+    infoCard->setObjectName("card");
+    auto* infoRow = new QHBoxLayout(infoCard);
+    infoRow->setContentsMargins(16, 12, 16, 12);
     infoRow->setSpacing(8);
-    patchStatus_ = new QLabel("正在加载补丁信息…", this);
+    patchStatus_ = new QLabel("正在加载补丁信息…", infoCard);
     patchStatus_->setObjectName("secondary");
-    auto* btnRefresh = new QPushButton("刷新补丁信息", this);
-    btnRefresh->setFixedHeight(30);
+    auto* btnRefresh = new QPushButton("刷新补丁信息", infoCard);
+    btnRefresh->setFixedHeight(32);
     connect(btnRefresh, &QPushButton::clicked, this, [this] { refreshPatchInfo(true); });
     infoRow->addWidget(patchStatus_, 1);
     infoRow->addWidget(btnRefresh, 0, Qt::AlignVCenter);
-    layout->addLayout(infoRow);
+    layout->addWidget(infoCard);
 
     // 功能卡片墙
     gridHost_ = new QWidget(this);
@@ -166,8 +156,6 @@ QWidget* TreasurePanel::buildFeatureCard(const FeatureCard& feature)
 {
     auto* card = new FeatureCardFrame(gridHost_);
     card->setFixedWidth(340);
-    card->setStyleSheet("QFrame#featureCard { background: #171F29; border: 1px solid rgba(255,255,255,0.08);"
-                        " border-radius: 14px; }");
     auto* cardLayout = new QVBoxLayout(card);
     cardLayout->setContentsMargins(18, 16, 18, 16);
     cardLayout->setSpacing(10);
@@ -184,11 +172,11 @@ QWidget* TreasurePanel::buildFeatureCard(const FeatureCard& feature)
         .arg(pc.red()).arg(pc.green()).arg(pc.blue()));
     badge->setPixmap(tintedSvgIcon(feature.icon, pc, QSize(26, 26)));
     auto* nameCol = new QVBoxLayout;
-    nameCol->setSpacing(2);
+    nameCol->setSpacing(3);
     auto* name = new QLabel(feature.title, card);
-    name->setStyleSheet("background: transparent; color: #F2F6FA; font-size: 16px; font-weight: 700;");
+    name->setObjectName("cardTitle");
     auto* desc = new QLabel(feature.desc, card);
-    desc->setStyleSheet("background: transparent; color: #A6B6C4; font-size: 12px;");
+    desc->setObjectName("secondary");
     desc->setWordWrap(true);
     nameCol->addWidget(name);
     nameCol->addWidget(desc);

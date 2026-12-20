@@ -601,7 +601,7 @@ QWidget* MainWindow::buildProcessPage()
     auto* toolCard = new QFrame;
     toolCard->setObjectName("card");
     auto* toolRow = new QHBoxLayout(toolCard);
-    toolRow->setContentsMargins(16, 14, 16, 14);
+    toolRow->setContentsMargins(16, 12, 16, 12);
     toolRow->setSpacing(10);
 
     btnKill    = new QPushButton("结束进程", this);
@@ -626,7 +626,6 @@ QWidget* MainWindow::buildProcessPage()
     progressProc_->setRange(0, 100);
     progressProc_->setTextVisible(true);
     progressProc_->hide();
-    layout->addWidget(progressProc_);
 
     modelProc_ = new ResultModel(this);
     tableProc_ = new QTableView(this);
@@ -658,6 +657,7 @@ QWidget* MainWindow::buildProcessPage()
     tableCard->setObjectName("card");
     auto* tableCardLayout = new QVBoxLayout(tableCard);
     tableCardLayout->setContentsMargins(12, 12, 12, 12);
+    tableCardLayout->addWidget(progressProc_);
     tableCardLayout->addWidget(tableProc_, 1);
 
     // 空态引导：进程 / 启动项表为空时展示

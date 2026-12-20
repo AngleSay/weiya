@@ -73,6 +73,17 @@ QFrame#card {
     border-radius: 14px;
     border: 1px solid rgba(255, 255, 255, 0.08);
 }
+
+/* 百宝箱功能卡片：与 #card 同一套板面色 / 描边 / 圆角，悬停浮起 */
+QFrame#featureCard {
+    background-color: #171F29;
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    border-radius: 14px;
+}
+QFrame#featureCard:hover {
+    background-color: #1E2833;
+    border-color: rgba(255, 255, 255, 0.16);
+}
 QLabel#cardTitle {
     font-size: 15px;
     font-weight: 600;
