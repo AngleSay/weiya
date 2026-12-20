@@ -111,10 +111,8 @@ void HostsManagerWidget::buildUi()
     schemeList_->setDragDropMode(QAbstractItemView::InternalMove);
     schemeList_->setSelectionMode(QAbstractItemView::SingleSelection);
     schemeList_->setStyleSheet(
-        "QTreeWidget { background-color: #141B23; border: none; border-radius: 12px; color: #F2F6FA; }"
         "QTreeWidget::item { padding: 6px 8px; border-radius: 8px; outline: none; }"
-        "QTreeWidget::item:focus { outline: none; }"
-        "QTreeWidget::item:selected { background: rgba(255,255,255,0.14); outline: none; }");
+        "QTreeWidget::item:focus { outline: none; }");
     leftCol->addWidget(schemeList_, 1);
 
     auto* schemeBtns = new QHBoxLayout;
@@ -204,9 +202,7 @@ void HostsManagerWidget::buildUi()
     entryTable_->setEditTriggers(QAbstractItemView::NoEditTriggers);
     entryTable_->verticalHeader()->setVisible(false);
     entryTable_->setStyleSheet(
-        "QTableWidget { background-color: #141B23; border: none; border-radius: 12px; color: #F2F6FA; gridline-color: rgba(255,255,255,0.05); }"
-        "QTableWidget::item { padding: 8px 12px; }"
-        "QTableWidget::item:selected { background: rgba(255,255,255,0.14); }");
+        "QTableWidget::item { padding: 8px 12px; }");
     rightCol->addWidget(entryTable_, 1);
 
     auto* entryBtns = new QHBoxLayout;
@@ -225,7 +221,7 @@ void HostsManagerWidget::buildUi()
     preview_ = new QPlainTextEdit(this);
     preview_->setReadOnly(true);
     preview_->setMaximumHeight(150);
-    preview_->setStyleSheet("QPlainTextEdit { background-color: #121922; border: 1px solid rgba(255,255,255,0.10); border-radius: 8px; color: #F2F6FA; }");
+    preview_->setStyleSheet("QPlainTextEdit { border-radius: 8px; }");
     preview_->setVisible(false);
     rightCol->addWidget(preview_);
 

@@ -1,5 +1,6 @@
 #include "piechartwidget.h"
 #include "filesystemutil.h"
+#include "theme.h"
 
 #include <QPainter>
 #include <QPaintEvent>
@@ -31,6 +32,10 @@ void PieChartWidget::paintEvent(QPaintEvent*)
     QPainter painter(this);
     painter.setRenderHint(QPainter::Antialiasing, true);
     const QRect r = rect().adjusted(8, 8, -8, -8);
+    const bool light = ThemeConfig::load().isLight();
+    const QColor ringColor  = light ? QColor("#FFFFFF") : QColor("#171F29");
+    const QColor textColor  = light ? QColor("#1B242E") : QColor("#F2F6FA");
+    const QColor subColor   = light ? QColor("#5A6B7B") : QColor("#A6B6C4");
 
     const bool hasZero = std::any_of(slices_.begin(), slices_.end(),
         [](const PieSlice& s) { return s.sizeBytes == 0; });
@@ -76,7 +81,7 @@ void PieChartWidget::paintEvent(QPaintEvent*)
     // ---- 环形内圈留白 ----
     const QPointF center = pieRect.center();
     const qreal innerRadius = pieRect.width() * 0.28;
-    painter.setBrush(QColor("#171F29"));
+    painter.setBrush(ringColor);
     painter.setPen(Qt::NoPen);
     painter.drawEllipse(center, innerRadius, innerRadius);
 
@@ -92,7 +97,7 @@ void PieChartWidget::paintEvent(QPaintEvent*)
     small.setPointSize(9);
     small.setBold(false);
     painter.setFont(small);
-    painter.setPen(QColor("#A6B6C4"));
+    painter.setPen(subColor);
     painter.drawText(QRectF(center.x() - innerRadius, center.y() + 4,
                             innerRadius * 2, 16), Qt::AlignCenter,
                      "可清理总量");
@@ -119,7 +124,7 @@ void PieChartWidget::paintEvent(QPaintEvent*)
                 .arg(pct, 0, 'f', 1);
         }
 
-        painter.setPen(QColor("#F2F6FA"));
+        painter.setPen(textColor);
         QFont f = painter.font();
         f.setPointSize(10);
         painter.setFont(f);
@@ -131,7 +136,7 @@ void PieChartWidget::paintEvent(QPaintEvent*)
     for (const PieSlice& s : active) drawRow(s, false);
 
     if (!zero.isEmpty()) {
-        painter.setPen(QColor("#A6B6C4"));
+        painter.setPen(subColor);
         QFont f = painter.font();
         f.setPointSize(9);
         f.setBold(true);

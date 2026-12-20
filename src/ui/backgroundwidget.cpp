@@ -44,8 +44,8 @@ void BackgroundWidget::paintEvent(QPaintEvent* ev)
     QPainter p(this);
     p.setRenderHint(QPainter::SmoothPixmapTransform, true);
 
-    // 纯色基底：上深下浅的柔和渐变，营造暗色高端氛围
-    QColor top(cfg_.bgColor);
+    // 纯色基底：上深下浅的柔和渐变；浅色模式使用浅色调和
+    QColor top(cfg_.resolvedBgColor());
     QColor bottom = top.lighter(118);
     QLinearGradient bg(0, 0, 0, height());
     bg.setColorAt(0.0, top);
@@ -64,8 +64,8 @@ void BackgroundWidget::paintEvent(QPaintEvent* ev)
         const int y = (ws.height() - sp.height()) / 2;
         p.drawPixmap(x, y, sp);
 
-        // 深色半透明蒙层：压暗背景图，保证页面标题/白字在任何图上对比清晰
-        QColor veil(cfg_.bgColor);
+        // 半透明蒙层：压暗背景图，保证标题文字在任何图上对比清晰
+        QColor veil(cfg_.resolvedBgColor());
         veil.setAlpha(205);
         p.fillRect(rect(), veil);
     }

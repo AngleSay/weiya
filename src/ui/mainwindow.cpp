@@ -736,7 +736,7 @@ QWidget* MainWindow::buildSettingsPage()
 
     auto* divider = new QFrame(card);
     divider->setFrameShape(QFrame::HLine);
-    divider->setStyleSheet("background: rgba(255,255,255,0.09); max-height: 1px; border: none;");
+    divider->setStyleSheet("background: rgba(128,140,150,0.25); max-height: 1px; border: none;");
     cardLayout->addWidget(divider);
     cardLayout->addSpacing(6);
 

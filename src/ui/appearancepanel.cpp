@@ -72,6 +72,35 @@ void AppearancePanel::buildUi()
     swatchRow->addStretch(1);
     configLayout->addLayout(swatchRow);
 
+    configLayout->addWidget(makeCaption("外观模式", this));
+    auto* modeSeg = new QFrame(configCard);
+    modeSeg->setObjectName("segmented");
+    modeSeg->setFixedWidth(260);
+    auto* modeLayout = new QHBoxLayout(modeSeg);
+    modeLayout->setContentsMargins(3, 3, 3, 3);
+    modeLayout->setSpacing(2);
+    QButtonGroup* modeGroup = new QButtonGroup(this);
+    segDark_   = new QPushButton("深色", modeSeg);
+    segLight_  = new QPushButton("浅色", modeSeg);
+    segSystem_ = new QPushButton("跟随系统", modeSeg);
+    for (QPushButton* b : {segDark_, segLight_, segSystem_}) {
+        b->setCheckable(true);
+        b->setCursor(Qt::PointingHandCursor);
+        b->setFixedHeight(30);
+        modeGroup->addButton(b);
+        modeLayout->addWidget(b, 1);
+    }
+    configLayout->addWidget(modeSeg);
+    connect(segDark_, &QPushButton::clicked, this, [this] {
+        cfg_.themeMode = "dark"; syncControls(); commit();
+    });
+    connect(segLight_, &QPushButton::clicked, this, [this] {
+        cfg_.themeMode = "light"; syncControls(); commit();
+    });
+    connect(segSystem_, &QPushButton::clicked, this, [this] {
+        cfg_.themeMode = "system"; syncControls(); commit();
+    });
+
     auto* divider1 = new QFrame(configCard);
     divider1->setFrameShape(QFrame::HLine);
     divider1->setStyleSheet("background: rgba(255,255,255,0.08); max-height: 1px; border: none;");
@@ -261,6 +290,10 @@ void AppearancePanel::syncControls()
             "QPushButton:hover { border: 2px solid rgba(255, 255, 255, 0.30); }")
             .arg(color, ring));
     }
+
+    segDark_->setChecked(cfg_.themeMode == "dark");
+    segLight_->setChecked(cfg_.themeMode == "light");
+    segSystem_->setChecked(cfg_.themeMode == "system");
 
     segColor_->setChecked(cfg_.bgMode != "image");
     segImage_->setChecked(cfg_.bgMode == "image");

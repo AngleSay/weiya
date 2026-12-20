@@ -39,6 +39,9 @@ private:
     QFrame* segmented_ = nullptr;
     QPushButton* segColor_ = nullptr;
     QPushButton* segImage_ = nullptr;
+    QPushButton* segDark_ = nullptr;
+    QPushButton* segLight_ = nullptr;
+    QPushButton* segSystem_ = nullptr;
     QPushButton* btnColor_ = nullptr;      // 背景颜色（色块 + HEX）
     QLineEdit* editImage_ = nullptr;
     QPushButton* btnImage_ = nullptr;

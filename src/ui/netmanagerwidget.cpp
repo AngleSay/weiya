@@ -24,10 +24,13 @@
 #include <QPlainTextEdit>
 #include <QPushButton>
 #include <QRadioButton>
-#include <QSlider>
+#include <QSettings>
+#include <QSplitter>
 #include <QTableWidget>
 #include <QTableWidgetItem>
+#include <QTextCharFormat>
 #include <QTextCursor>
+#include <QRegularExpression>
 #include <QTabWidget>
 #include <QTimer>
 #include <QVBoxLayout>
@@ -55,6 +58,7 @@ NetManagerWidget::NetManagerWidget(QWidget* parent) : QWidget(parent)
 
     QString err;
     treasure::loadProfiles(profiles_, &err);
+    loadStars();
 
     refreshAdapters();
 
@@ -63,6 +67,20 @@ NetManagerWidget::NetManagerWidget(QWidget* parent) : QWidget(parent)
     connect(monitorTimer_, &QTimer::timeout, this, &NetManagerWidget::onMonitorTick);
     monitorTimer_->start();
     monitorStartMs_ = QDateTime::currentMSecsSinceEpoch();
+
+    // 载入跨次保留的在线主机历史
+    {
+        QList<treasure::ScannedHost> hist;
+        treasure::loadHostHistory(hist);
+        for (const auto& h : hist) hostHistory_[h.ip] = h;
+    }
+    // 30 秒自动复扫（扫描未在进行中时才触发，避免叠加）
+    rescanTimer_ = new QTimer(this);
+    rescanTimer_->setInterval(30000);
+    connect(rescanTimer_, &QTimer::timeout, this, [this] {
+        if (scanWatcher_ && !scanWatcher_->isRunning()) onScanStart();
+    });
+    rescanTimer_->start();
 
     reloadProfiles();
 }
@@ -73,7 +91,9 @@ void NetManagerWidget::buildUi()
     root->setContentsMargins(16, 14, 16, 14);
     root->setSpacing(14);
 
-    root->addWidget(buildLeftPanel(), 0);
+    auto* splitter = new QSplitter(Qt::Horizontal, this);
+    splitter->setHandleWidth(6);
+    splitter->addWidget(buildLeftPanel());
 
     tabs_ = new QTabWidget(this);
     tabs_->setObjectName(QStringLiteral("settingsTabs"));
@@ -81,13 +101,20 @@ void NetManagerWidget::buildUi()
     tabs_->addTab(buildScanPage(), QStringLiteral("主机扫描"));
     tabs_->addTab(buildDiagPage(), QStringLiteral("网络诊断"));
     tabs_->addTab(buildDnsPage(), QStringLiteral("DNS 测速"));
-    root->addWidget(tabs_, 1);
+    splitter->addWidget(tabs_);
+
+    splitter->setStretchFactor(0, 0);
+    splitter->setStretchFactor(1, 1);
+    splitter->setSizes({300, 620});
+    root->addWidget(splitter, 1);
 }
 
 QWidget* NetManagerWidget::buildLeftPanel()
 {
     auto* panel = new QWidget(this);
-    panel->setFixedWidth(300);
+    leftPanel_ = panel;
+    panel->setMinimumWidth(230);
+    panel->setMaximumWidth(420);
     auto* col = new QVBoxLayout(panel);
     col->setContentsMargins(0, 0, 0, 0);
     col->setSpacing(14);
@@ -197,15 +224,27 @@ void NetManagerWidget::refreshAdapters()
     adapters_ = treasure::enumerateAdapters(&err);
 
     const QString keyword = searchEdit_ ? searchEdit_->text().trimmed().toLower() : QString();
-    adapterList_->blockSignals(true);
-    adapterList_->clear();
+    const QString curGuid = currentAdapter() ? currentAdapter()->guid : QString();
 
-    int shown = 0;
+    QList<treasure::AdapterInfo> filtered;
     for (const treasure::AdapterInfo& a : adapters_) {
         if (!keyword.isEmpty() &&
             !a.name.toLower().contains(keyword) && !a.description.toLower().contains(keyword)) {
             continue;
         }
+        filtered << a;
+    }
+    // 星标常用网卡置顶（稳定排序，其余保持原序）
+    std::stable_sort(filtered.begin(), filtered.end(), [&](const auto& x, const auto& y) {
+        return starred_.contains(x.guid) && !starred_.contains(y.guid);
+    });
+
+    adapterList_->blockSignals(true);
+    adapterList_->clear();
+
+    int shown = 0;
+    int selectRow = -1;
+    for (const treasure::AdapterInfo& a : filtered) {
         auto* item = new QListWidgetItem(adapterList_);
         auto* row = new QWidget;
         auto* rowL = new QVBoxLayout(row);
@@ -213,15 +252,33 @@ void NetManagerWidget::refreshAdapters()
         rowL->setSpacing(2);
 
         auto* top = new QHBoxLayout;
+        top->setSpacing(6);
+
+        const bool starred = starred_.contains(a.guid);
+        auto* starBtn = new QPushButton(starred ? QStringLiteral("★") : QStringLiteral("☆"), row);
+        starBtn->setFixedSize(26, 26);
+        starBtn->setCursor(Qt::PointingHandCursor);
+        starBtn->setStyleSheet(QStringLiteral(
+            "QPushButton { border: none; background: transparent; font-size: 15px; "
+            "color: %1; } QPushButton:hover { color: %1; }")
+            .arg(starred ? QStringLiteral("#E8A33D") : QStringLiteral("#7E90A2")));
+        connect(starBtn, &QPushButton::clicked, this, [this, guid = a.guid] { toggleStar(guid); });
+        top->addWidget(starBtn);
+
         auto* name = new QLabel(a.name, row);
         name->setStyleSheet(QStringLiteral("font-weight: 600;"));
-        top->addWidget(name);
-        top->addStretch();
-        auto* badge = new QLabel(a.up ? QStringLiteral("已连接") : QStringLiteral("已禁用"), row);
-        badge->setStyleSheet(a.up
-            ? QStringLiteral("color: #40C882;")
-            : QStringLiteral("color: #7E90A2;"));
-        top->addWidget(badge);
+        name->setToolTip(a.description);
+        top->addWidget(name, 1);
+
+        auto* toggleBtn = new QPushButton(a.up ? QStringLiteral("禁用") : QStringLiteral("启用"), row);
+        toggleBtn->setFixedHeight(26);
+        toggleBtn->setMinimumWidth(56);
+        toggleBtn->setCursor(Qt::PointingHandCursor);
+        toggleBtn->setStyleSheet(a.up
+            ? QStringLiteral("QPushButton { color: #E5484D; }")
+            : QStringLiteral("QPushButton { color: #40C882; }"));
+        connect(toggleBtn, &QPushButton::clicked, this, [this, a] { toggleEnabled(a); });
+        top->addWidget(toggleBtn);
         rowL->addLayout(top);
 
         auto* desc = new QLabel(a.description, row);
@@ -229,15 +286,19 @@ void NetManagerWidget::refreshAdapters()
         desc->setMaximumWidth(220);
         rowL->addWidget(desc);
 
+        item->setData(Qt::UserRole, a.guid);
         item->setSizeHint(row->sizeHint());
         adapterList_->addItem(item);
         adapterList_->setItemWidget(item, row);
+        if (!curGuid.isEmpty() && a.guid == curGuid) selectRow = shown;
         ++shown;
     }
     adapterList_->blockSignals(false);
     countLabel_->setText(QStringLiteral("共 %1 张网卡").arg(shown));
 
-    if (adapterList_->count() > 0) {
+    if (selectRow >= 0) {
+        adapterList_->setCurrentRow(selectRow);
+    } else if (adapterList_->count() > 0) {
         adapterList_->setCurrentRow(0);
     } else {
         currentRow_ = -1;
@@ -245,9 +306,53 @@ void NetManagerWidget::refreshAdapters()
     }
 }
 
+void NetManagerWidget::loadStars()
+{
+    QSettings s("WeiYa", "WeiYa");
+    const QStringList list = s.value("net/starred").toStringList();
+    starred_ = QSet<QString>(list.begin(), list.end());
+}
+
+void NetManagerWidget::saveStars()
+{
+    QSettings s("WeiYa", "WeiYa");
+    s.setValue("net/starred", QStringList(starred_.values()));
+}
+
+void NetManagerWidget::toggleStar(const QString& guid)
+{
+    if (starred_.contains(guid)) starred_.remove(guid);
+    else starred_.insert(guid);
+    saveStars();
+    refreshAdapters();
+}
+
+void NetManagerWidget::toggleEnabled(const treasure::AdapterInfo& a)
+{
+    const bool enable = !a.up;
+    const QString action = enable ? QStringLiteral("启用") : QStringLiteral("禁用");
+    auto* box = makeMessageBox("question", this, QStringLiteral("%1网卡").arg(action),
+        enable
+            ? QStringLiteral("确定启用网卡「%1」？").arg(a.name)
+            : QStringLiteral("确定禁用网卡「%1」？\n禁用后该网卡将断开网络连接，确认继续？").arg(a.name));
+    if (box->exec() != QMessageBox::Yes) return;
+
+    auto res = treasure::setInterfaceEnabled(a.name, enable);
+    if (!res.ok && res.needAdmin) res = treasure::setInterfaceEnabledElevated(a.name, enable);
+    makeMessageBox(res.ok ? "information" : "warning", this,
+        QStringLiteral("网卡%1").arg(action), res.message)->exec();
+    if (res.ok) QTimer::singleShot(800, this, &NetManagerWidget::refreshAdapters);
+}
+
 void NetManagerWidget::selectAdapter(int row)
 {
-    currentRow_ = row;
+    currentRow_ = -1;
+    if (row >= 0 && row < adapterList_->count()) {
+        const QString guid = adapterList_->item(row)->data(Qt::UserRole).toString();
+        for (int i = 0; i < adapters_.size(); ++i) {
+            if (adapters_[i].guid == guid) { currentRow_ = i; break; }
+        }
+    }
     reloadDetail();
     reloadFormFromAdapter();
 }
@@ -544,7 +649,20 @@ QWidget* NetManagerWidget::buildScanPage()
 
     scanWatcher_ = new QFutureWatcher<QList<treasure::ScannedHost>>(this);
     connect(scanWatcher_, &QFutureWatcher<QList<treasure::ScannedHost>>::finished, this, [this] {
-        const auto hosts = scanWatcher_->result();
+        auto hosts = scanWatcher_->result();
+        // 与跨次历史合并：本轮在线的更新记录；离线的回填历史主机名 / MAC / 最近在线时间
+        for (auto& h : hosts) {
+            auto it = hostHistory_.find(h.ip);
+            if (h.online) {
+                hostHistory_[h.ip] = h;
+            } else if (it != hostHistory_.end()) {
+                if (h.hostname.isEmpty()) h.hostname = it->hostname;
+                if (h.mac.isEmpty()) h.mac = it->mac;
+                if (h.lastSeenMs <= 0) h.lastSeenMs = it->lastSeenMs;
+            }
+        }
+        treasure::saveHostHistory(hostHistory_.values());
+
         hostTable_->setRowCount(0);
         for (const treasure::ScannedHost& h : hosts) {
             const int row = hostTable_->rowCount();
@@ -555,7 +673,7 @@ QWidget* NetManagerWidget::buildScanPage()
             auto* st = new QTableWidgetItem(h.online ? QStringLiteral("在线") : QStringLiteral("—"));
             st->setForeground(h.online ? QBrush(QColor("#40C882")) : QBrush(QColor("#7E90A2")));
             hostTable_->setItem(row, 3, st);
-            const QString last = h.online
+            const QString last = h.lastSeenMs > 0
                 ? QDateTime::fromMSecsSinceEpoch(h.lastSeenMs).toString(QStringLiteral("HH:mm:ss"))
                 : QString();
             hostTable_->setItem(row, 4, new QTableWidgetItem(last));
@@ -620,7 +738,7 @@ QWidget* NetManagerWidget::buildDiagPage()
     auto* runner = new treasure::DiagnosticsRunner(this);
     runner_ = runner;
     connect(runner, &treasure::DiagnosticsRunner::lineReady, this, [this](const QString& line) {
-        diagOutput_->appendPlainText(line);
+        appendHighlighted(line);
     });
     connect(runner, &treasure::DiagnosticsRunner::finished, this, [this](bool ok, const QString& tail) {
         diagOutput_->appendPlainText(QStringLiteral("[%1] %2").arg(ok ? QStringLiteral("完成") : QStringLiteral("结束"), tail));
@@ -774,6 +892,42 @@ void NetManagerWidget::onCopyDiagnostics()
     diagOutput_->selectAll();
     diagOutput_->copy();
     diagOutput_->moveCursor(QTextCursor::End);
+}
+
+void NetManagerWidget::appendHighlighted(const QString& line)
+{
+    if (line.isEmpty()) return;
+    QTextCursor cur(diagOutput_->document());
+    cur.movePosition(QTextCursor::End);
+
+    static const QRegularExpression re(
+        QStringLiteral("\\b\\d{1,3}(?:\\.\\d{1,3}){3}\\b"
+                       "|失败|拒绝访问|超时|请求超时|无法|denied|error|could not|unreachable|timed out"
+                       "|成功|完成|reply from|可达|已刷新"));
+    static const QRegularExpression ipRe(QStringLiteral("^\\d{1,3}(?:\\.\\d{1,3}){3}$"));
+    static const QRegularExpression errRe(
+        QStringLiteral("失败|拒绝|超时|无法|denied|error|could not|unreachable|timed out"));
+
+    QTextCharFormat baseFmt;
+    int last = 0;
+    auto matches = re.globalMatch(line);
+    while (matches.hasNext()) {
+        const auto m = matches.next();
+        if (m.capturedStart() > last)
+            cur.insertText(line.mid(last, m.capturedStart() - last), baseFmt);
+        const QString cap = m.captured(0);
+        QTextCharFormat f;
+        if (ipRe.match(cap).hasMatch())
+            f.setForeground(QColor("#5AA0FF"));
+        else if (errRe.match(cap).hasMatch())
+            f.setForeground(QColor("#E5484D"));
+        else
+            f.setForeground(QColor("#40C882"));
+        cur.insertText(cap, f);
+        last = m.capturedEnd();
+    }
+    if (last < line.size()) cur.insertText(line.mid(last), baseFmt);
+    cur.insertText(QStringLiteral("\n"));
 }
 
 void NetManagerWidget::onFillFastestDns()

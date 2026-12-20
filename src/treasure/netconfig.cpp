@@ -289,4 +289,69 @@ ApplyResult applyProfileElevated(const QString& adapter, const NetProfile& profi
     return res;
 }
 
+ApplyResult setInterfaceEnabled(const QString& adapter, bool enabled)
+{
+    ApplyResult res;
+    if (adapter.isEmpty()) {
+        res.message = QStringLiteral("未选择网卡");
+        return res;
+    }
+    QStringList args;
+    args << QStringLiteral("interface") << QStringLiteral("set") << QStringLiteral("interface")
+         << QStringLiteral("name=") + netshQuote(adapter)
+         << (enabled ? QStringLiteral("admin=enabled") : QStringLiteral("admin=disabled"));
+
+    QString out;
+    const int rc = runNetsh(args, out);
+    if (rc != 0) {
+        const QString lower = out.toLower();
+        if (lower.contains(QStringLiteral("拒绝访问")) || lower.contains(QStringLiteral("access denied"))
+            || lower.contains(QStringLiteral(" elevation")) || rc == 5) {
+            res.needAdmin = true;
+        }
+        res.ok = false;
+        res.message = out.trimmed().isEmpty()
+            ? QStringLiteral("命令退出码 %1").arg(rc) : out.trimmed();
+        return res;
+    }
+    res.ok = true;
+    res.message = enabled
+        ? QStringLiteral("已启用 %1").arg(adapter)
+        : QStringLiteral("已禁用 %1").arg(adapter);
+    return res;
+}
+
+ApplyResult setInterfaceEnabledElevated(const QString& adapter, bool enabled)
+{
+    ApplyResult res;
+#ifdef _WIN32
+    const QString batLine = QStringLiteral("netsh interface set interface name=\"%1\" admin=%2")
+        .arg(adapter, enabled ? QStringLiteral("enabled") : QStringLiteral("disabled"));
+    const QStringList batLines = { QStringLiteral("@echo off"), batLine };
+
+    const QString bat = netConfigDir() + QStringLiteral("/apply-net.bat");
+    QFile f(bat);
+    if (f.open(QIODevice::WriteOnly | QIODevice::Text)) {
+        QTextStream ts(&f);
+        ts.setEncoding(QStringConverter::Utf8);
+        ts << batLines.join(QStringLiteral("\r\n"));
+        f.close();
+    }
+
+    const std::wstring exe = L"cmd.exe";
+    const std::wstring args = (QStringLiteral("/C \"") + bat + QStringLiteral("\"")).toStdWString();
+    HINSTANCE h = ShellExecuteW(nullptr, L"runas", exe.c_str(), args.c_str(), nullptr, SW_HIDE);
+    if (reinterpret_cast<qintptr>(h) > 32) {
+        res.ok = true;
+        res.message = QStringLiteral("已发起提权操作（UAC 确认后生效）");
+    } else {
+        res.needAdmin = true;
+        res.message = QStringLiteral("提权被取消或失败，错误码 %1").arg(reinterpret_cast<qintptr>(h));
+    }
+#else
+    res.message = QStringLiteral("当前平台不支持写回");
+#endif
+    return res;
+}
+
 } // namespace dc::treasure

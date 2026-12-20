@@ -1,4 +1,5 @@
 #include "hostscanner.h"
+#include "netconfig.h"
 
 #ifdef _WIN32
 #include <winsock2.h>
@@ -8,6 +9,11 @@
 #endif
 
 #include <QDateTime>
+#include <QDir>
+#include <QFile>
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <QJsonObject>
 #include <QStringList>
 
 namespace dc::treasure {
@@ -87,6 +93,70 @@ QList<ScannedHost> scanSubnet(const QString& baseIp, int timeoutMs,
     if (err) *err = QStringLiteral("当前平台不支持主机扫描");
 #endif
     return hosts;
+}
+
+namespace {
+QString hostHistoryPath()
+{
+    return netConfigDir() + QStringLiteral("/host-history.json");
+}
+} // namespace
+
+bool loadHostHistory(QList<ScannedHost>& hosts, QString* err)
+{
+    hosts.clear();
+    QFile f(hostHistoryPath());
+    if (!f.exists()) return true;
+    if (!f.open(QIODevice::ReadOnly)) {
+        if (err) *err = f.errorString();
+        return false;
+    }
+    const QJsonDocument doc = QJsonDocument::fromJson(f.readAll());
+    f.close();
+    if (!doc.isObject()) {
+        if (err) *err = QStringLiteral("历史记录格式错误");
+        return false;
+    }
+    const QJsonArray arr = doc.object().value(QStringLiteral("hosts")).toArray();
+    for (const auto& v : arr) {
+        const QJsonObject o = v.toObject();
+        ScannedHost h;
+        h.ip = o.value(QStringLiteral("ip")).toString();
+        h.hostname = o.value(QStringLiteral("hostname")).toString();
+        h.mac = o.value(QStringLiteral("mac")).toString();
+        h.online = o.value(QStringLiteral("online")).toBool(false);
+        h.lastSeenMs = o.value(QStringLiteral("lastSeenMs")).toVariant().toLongLong();
+        if (!h.ip.isEmpty()) hosts << h;
+    }
+    return true;
+}
+
+bool saveHostHistory(const QList<ScannedHost>& hosts, QString* err)
+{
+    QJsonArray arr;
+    for (const ScannedHost& h : hosts) {
+        // 仅保留曾在线过的条目，避免离线空项长期堆积
+        if (!h.online && h.lastSeenMs <= 0) continue;
+        QJsonObject o;
+        o[QStringLiteral("ip")] = h.ip;
+        o[QStringLiteral("hostname")] = h.hostname;
+        o[QStringLiteral("mac")] = h.mac;
+        o[QStringLiteral("online")] = h.online;
+        o[QStringLiteral("lastSeenMs")] = QString::number(h.lastSeenMs);
+        arr << o;
+    }
+    QJsonObject root;
+    root[QStringLiteral("version")] = 1;
+    root[QStringLiteral("hosts")] = arr;
+
+    QFile f(hostHistoryPath());
+    if (!f.open(QIODevice::WriteOnly | QIODevice::Text)) {
+        if (err) *err = f.errorString();
+        return false;
+    }
+    f.write(QJsonDocument(root).toJson(QJsonDocument::Compact));
+    f.close();
+    return true;
 }
 
 } // namespace dc::treasure

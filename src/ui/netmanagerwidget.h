@@ -1,6 +1,7 @@
 #pragma once
 #include <QList>
 #include <QMap>
+#include <QSet>
 #include <QTimer>
 #include <QWidget>
 #include <QFutureWatcher>
@@ -69,6 +70,13 @@ private:
     QString currentTarget() const;  // 诊断 / ping 目标：网关或外网
     void applyWithPrivilege(const treasure::NetProfile& p);
 
+    // 星标（常用置顶）
+    void loadStars();
+    void saveStars();
+    void toggleStar(const QString& guid);
+    // 启用 / 禁用当前选中网卡
+    void toggleEnabled(const treasure::AdapterInfo& a);
+
     // 网卡快照（用于速率差分）
     struct OctetSnap { qint64 sent = 0; qint64 recv = 0; qint64 ms = 0; };
     QMap<QString, OctetSnap> lastOctets_;
@@ -87,6 +95,8 @@ private:
     QPushButton* refreshBtn_ = nullptr;
     QListWidget* adapterList_ = nullptr;
     QLabel* countLabel_ = nullptr;
+    QWidget* leftPanel_ = nullptr;
+    QSet<QString> starred_;
     QLabel* txRateLabel_ = nullptr;
     QLabel* rxRateLabel_ = nullptr;
     QLabel* txTotalLabel_ = nullptr;
@@ -122,12 +132,15 @@ private:
     QTableWidget* hostTable_ = nullptr;
     QFutureWatcher<QList<treasure::ScannedHost>>* scanWatcher_ = nullptr;
     std::atomic<bool> scanCancel_{false};
+    QTimer* rescanTimer_ = nullptr;
+    QMap<QString, treasure::ScannedHost> hostHistory_;
 
     // 诊断页
     QLineEdit* diagTargetEdit_ = nullptr;
     QPlainTextEdit* diagOutput_ = nullptr;
     QPushButton* diagStopBtn_ = nullptr;
     QObject* runner_ = nullptr;
+    void appendHighlighted(const QString& line);
 
     // DNS 测速页
     QTableWidget* dnsTable_ = nullptr;

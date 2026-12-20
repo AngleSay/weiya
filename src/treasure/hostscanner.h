@@ -18,4 +18,8 @@ struct ScannedHost {
 QList<ScannedHost> scanSubnet(const QString& baseIp, int timeoutMs,
                             const std::atomic<bool>* cancel, QString* err = nullptr);
 
+// 在线主机历史持久化（本机 AppData）：读取 / 写入最近在线记录，供跨次保留。
+bool loadHostHistory(QList<ScannedHost>& hosts, QString* err = nullptr);
+bool saveHostHistory(const QList<ScannedHost>& hosts, QString* err = nullptr);
+
 } // namespace dc::treasure

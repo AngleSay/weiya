@@ -8,6 +8,8 @@
 #include <QWheelEvent>
 #include <QVBoxLayout>
 #include <QLabel>
+#include <QSettings>
+#include <QResizeEvent>
 
 namespace dc {
 
@@ -15,7 +17,13 @@ FloatingWidget::FloatingWidget(QWidget* parent) : QWidget(parent)
 {
     setWindowFlags(Qt::FramelessWindowHint | Qt::WindowStaysOnTopHint | Qt::Tool);
     setAttribute(Qt::WA_TranslucentBackground, true);
+
+    QSettings s("WeiYa", "WeiYa");
+    const int w = s.value("floating/width", 180).toInt();
+    const int h = s.value("floating/height", 96).toInt();
     setMinimumSize(180, 96);
+    setMaximumSize(360, 220);
+    resize(qBound(180, w, 360), qBound(96, h, 220));
     setWindowOpacity(opacity_);
 
     auto* lay = new QVBoxLayout(this);
@@ -36,6 +44,12 @@ FloatingWidget::FloatingWidget(QWidget* parent) : QWidget(parent)
     connect(timer_, &QTimer::timeout, this, &FloatingWidget::refresh);
     timer_->start();
     refresh();
+}
+
+bool FloatingWidget::inResizeGrip(const QPoint& e) const
+{
+    const QPoint local = mapFromGlobal(e);
+    return local.x() >= width() - kGrip && local.y() >= height() - kGrip;
 }
 
 void FloatingWidget::setDark(bool dark)
@@ -96,6 +110,13 @@ void FloatingWidget::refresh()
 void FloatingWidget::mousePressEvent(QMouseEvent* e)
 {
     if (e->button() == Qt::LeftButton) {
+        if (inResizeGrip(e->globalPosition().toPoint())) {
+            resizing_ = true;
+            resizeOrigin_ = e->globalPosition().toPoint();
+            originSize_ = size();
+            e->accept();
+            return;
+        }
         dragPos_ = e->globalPosition().toPoint() - frameGeometry().topLeft();
         e->accept();
     }
@@ -103,9 +124,41 @@ void FloatingWidget::mousePressEvent(QMouseEvent* e)
 
 void FloatingWidget::mouseMoveEvent(QMouseEvent* e)
 {
+    if (resizing_) {
+        const QPoint delta = e->globalPosition().toPoint() - resizeOrigin_;
+        const int nw = qBound(180, originSize_.width() + delta.x(), 360);
+        const int nh = qBound(96, originSize_.height() + delta.y(), 220);
+        resize(nw, nh);
+        e->accept();
+        return;
+    }
     if (e->buttons() & Qt::LeftButton) {
         move(e->globalPosition().toPoint() - dragPos_);
         e->accept();
+        return;
+    }
+    // 悬停在手柄上提示缩放光标
+    setCursor(inResizeGrip(e->globalPosition().toPoint()) ? Qt::SizeFDiagCursor : Qt::ArrowCursor);
+}
+
+void FloatingWidget::mouseReleaseEvent(QMouseEvent* e)
+{
+    if (resizing_) {
+        resizing_ = false;
+        QSettings s("WeiYa", "WeiYa");
+        s.setValue("floating/width", width());
+        s.setValue("floating/height", height());
+    }
+    e->accept();
+}
+
+void FloatingWidget::resizeEvent(QResizeEvent* e)
+{
+    QWidget::resizeEvent(e);
+    if (!resizing_) {
+        QSettings s("WeiYa", "WeiYa");
+        s.setValue("floating/width", width());
+        s.setValue("floating/height", height());
     }
 }
 

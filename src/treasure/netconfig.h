@@ -50,4 +50,9 @@ ApplyResult applyProfile(const QString& adapterName, const NetProfile& profile);
 // commands 为已拼装好的 netsh 子命令（不含 netsh.exe）。返回是否已发起提权调用。
 ApplyResult applyProfileElevated(const QString& adapterName, const NetProfile& profile);
 
+// 启用 / 禁用指定网卡（netsh interface set interface admin=enabled|disabled）。
+// 权限不足时 needAdmin 置位，调用方再走提权版本。
+ApplyResult setInterfaceEnabled(const QString& adapter, bool enabled);
+ApplyResult setInterfaceEnabledElevated(const QString& adapter, bool enabled);
+
 } // namespace dc::treasure

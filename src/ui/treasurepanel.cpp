@@ -240,8 +240,10 @@ void TreasurePanel::openFeature(const QString& key)
     dialog->setAttribute(Qt::WA_DeleteOnClose, false);
     dialog->setAutoFillBackground(true);
     {
+        const bool light = ThemeConfig::load().isLight();
+        const QColor cardColor = light ? QColor("#FFFFFF") : QColor("#171F29");
         QPalette p = dialog->palette();
-        p.setColor(QPalette::Window, QColor("#171F29"));
+        p.setColor(QPalette::Window, cardColor);
         dialog->setPalette(p);
     }
     auto* dlgLayout = new QVBoxLayout(dialog);
@@ -250,7 +252,9 @@ void TreasurePanel::openFeature(const QString& key)
 
     QWidget* body = createFeatureWidget(key, dialog);
     body->setAttribute(Qt::WA_StyledBackground, true);
-    body->setStyleSheet("background-color: #171F29;");
+    const bool lightBody = ThemeConfig::load().isLight();
+    body->setStyleSheet(QStringLiteral("background-color: %1;")
+        .arg(lightBody ? QStringLiteral("#FFFFFF") : QStringLiteral("#171F29")));
     dlgLayout->addWidget(body, 1);
 
     openDialogs_[key] = dialog;

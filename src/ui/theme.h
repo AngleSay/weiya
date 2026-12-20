@@ -18,6 +18,7 @@ const QList<ThemePreset>& themePresets();
 // 通过 QSettings 持久化，重启后自动恢复。
 struct ThemeConfig {
     QString preset  = "blue";     // 主题色 key
+    QString themeMode = "dark";    // dark | light | system
     QString bgMode  = "color";    // color | image
     QString bgColor = "#0E171F";  // 默认暗色青蓝深底（渐变深色端）
     QString bgImage;
@@ -25,6 +26,11 @@ struct ThemeConfig {
     const ThemePreset& currentPreset() const;
     QString primary() const;
     QString dark() const;
+
+    // 解析后的明暗：system 跟随系统配色；返回 true 表示浅色。
+    bool isLight() const;
+    // 背景基底色：未被用户自定义覆盖时随明暗模式给默认值。
+    QString resolvedBgColor() const;
 
     static ThemeConfig load();
     void save() const;
