@@ -9,6 +9,7 @@
 #include <atomic>
 #include "resultitem.h"
 #include "animatedprogressbar.h"
+#include "progressring.h"
 #include "theme.h"
 
 class QCheckBox;
@@ -120,12 +121,14 @@ private:
     QPushButton* btnRefreshProc_ = nullptr;
     QCheckBox*   chkGuard     = nullptr;
     QTimer*      guardTimer    = nullptr;
-    AnimatedProgressBar* progress    = nullptr;
     AnimatedProgressBar* progressProc_ = nullptr;
+    ProgressRing* ring_ = nullptr;
     QFutureWatcher<void>* watcherProc_ = nullptr;
     QLabel* statusLabel       = nullptr;
     QLabel* summaryLabel       = nullptr;
     QLabel* sysInfoLabel       = nullptr;
+    QLabel* heroSub_           = nullptr;
+    QLabel* heroSummary_       = nullptr;
     QTableView* tableFile_    = nullptr;
     QTableView* tableProc_    = nullptr;
     PieChartWidget* pie_      = nullptr;

@@ -58,6 +58,7 @@ set(SOURCES
     src/ui/rainbowtitlelabel.cpp
     src/ui/theme.cpp
     src/ui/piechartwidget.cpp
+    src/ui/progressring.cpp
     src/ui/historydialog.cpp
     src/ui/treasurepanel.cpp
     src/ui/antirevokewidget.cpp

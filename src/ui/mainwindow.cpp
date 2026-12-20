@@ -301,7 +301,10 @@ void MainWindow::buildUi()
         toggleCheck(modelFile_, idx);
     });
     connect(this, &MainWindow::progressChanged, this, [this](int value) {
-        if (progress) progress->setValue(value);
+        if (ring_) {
+            ring_->setValue(value);
+            ring_->setCenterText(QString::number(value) + "%");
+        }
     });
 
     refreshDriveCombo();
@@ -351,7 +354,60 @@ QWidget* MainWindow::buildCleanPage()
     titleBox->addWidget(sysInfoLabel);
     layout->addLayout(titleBox);
 
-    // 操作卡片：筛选行（下拉 + 搜索）与操作行（按钮）分两行，避免一行控件过多横向溢出、互相覆盖
+    // 主操作按钮（置于 hero 区）；次要筛选按钮放入工具条
+    btnScan      = new QPushButton("开始扫描", this);
+    btnScan->setObjectName("primary");
+    btnScan->setFixedHeight(36);
+    btnClean     = new QPushButton("清理", this);
+    btnClean->setFixedHeight(36);
+    btnSafeClean = new QPushButton("安全清理", this);
+    btnSafeClean->setFixedHeight(36);
+    btnSelectAll = new QPushButton("全选", this);
+    btnSelectAll->setFixedHeight(34);
+    btnHistory_  = new QPushButton("清理记录", this);
+    btnHistory_->setFixedHeight(34);
+    btnClean->setEnabled(false);
+
+    // 管家式 hero：左侧动态进度球 + 右侧状态文案与主操作按钮
+    auto* heroCard = new QFrame;
+    heroCard->setObjectName("card");
+    auto* heroRow = new QHBoxLayout(heroCard);
+    heroRow->setContentsMargins(28, 20, 28, 20);
+    heroRow->setSpacing(28);
+
+    ring_ = new ProgressRing(heroCard);
+    ring_->setFixedSize(200, 200);
+    ring_->setAccentColor(QColor(config_.primary()));
+    ring_->setIcon(tintedSvgIcon(":/icons/clean.svg", QColor(config_.primary()), QSize(54, 54)));
+    ring_->setCenterText("");
+    ring_->setSubText("尚未扫描");
+    heroRow->addWidget(ring_, 0, Qt::AlignVCenter);
+
+    auto* heroText = new QVBoxLayout;
+    heroText->setSpacing(10);
+    heroText->addStretch(1);
+    auto* heroTitle = new QLabel("一键体检 · 清理系统垃圾", heroCard);
+    heroTitle->setObjectName("heroTitle");
+    heroSub_ = new QLabel("点击「开始扫描」检查可清理项，结果与占用分布将在下方展示", heroCard);
+    heroSub_->setObjectName("secondary");
+    heroSummary_ = new QLabel("", heroCard);
+    heroSummary_->setObjectName("heroSummary");
+    heroSummary_->setStyleSheet(QString("color: %1;").arg(QColor(config_.primary()).name()));
+    heroText->addWidget(heroTitle);
+    heroText->addWidget(heroSub_);
+    heroText->addWidget(heroSummary_);
+    auto* heroBtns = new QHBoxLayout;
+    heroBtns->setSpacing(10);
+    heroBtns->addWidget(btnScan);
+    heroBtns->addWidget(btnSafeClean);
+    heroBtns->addWidget(btnClean);
+    heroBtns->addStretch(1);
+    heroText->addSpacing(10);
+    heroText->addLayout(heroBtns);
+    heroRow->addLayout(heroText, 1);
+    layout->addWidget(heroCard);
+
+    // 筛选工具条：下拉 + 搜索，右侧为全选 / 清理记录
     auto* toolCard = new QFrame;
     toolCard->setObjectName("card");
     auto* toolCol = new QVBoxLayout(toolCard);
@@ -389,19 +445,6 @@ QWidget* MainWindow::buildCleanPage()
     searchEdit_->setMinimumWidth(140);
     searchEdit_->setFixedHeight(34);
 
-    btnScan      = new QPushButton("开始扫描", this);
-    btnScan->setObjectName("primary");
-    btnScan->setFixedHeight(34);
-    btnClean     = new QPushButton("清理", this);
-    btnClean->setFixedHeight(34);
-    btnSafeClean = new QPushButton("安全清理", this);
-    btnSafeClean->setFixedHeight(34);
-    btnSelectAll = new QPushButton("全选", this);
-    btnSelectAll->setFixedHeight(34);
-    btnHistory_  = new QPushButton("清理记录", this);
-    btnHistory_->setFixedHeight(34);
-    btnClean->setEnabled(false);
-
     auto* filterRow = new QHBoxLayout;
     filterRow->setSpacing(8);
     filterRow->addWidget(comboDim);
@@ -409,18 +452,10 @@ QWidget* MainWindow::buildCleanPage()
     filterRow->addWidget(comboRisk);
     filterRow->addWidget(comboSort);
     filterRow->addWidget(searchEdit_, 1);
-
-    auto* actionRow = new QHBoxLayout;
-    actionRow->setSpacing(8);
-    actionRow->addWidget(btnSelectAll);
-    actionRow->addWidget(btnHistory_);
-    actionRow->addStretch(1);
-    actionRow->addWidget(btnSafeClean);
-    actionRow->addWidget(btnScan);
-    actionRow->addWidget(btnClean);
+    filterRow->addWidget(btnSelectAll);
+    filterRow->addWidget(btnHistory_);
 
     toolCol->addLayout(filterRow);
-    toolCol->addLayout(actionRow);
     layout->addWidget(toolCard);
 
     // 结果表 + 饼图
@@ -518,13 +553,6 @@ QWidget* MainWindow::buildCleanPage()
     splitter->setStretchFactor(1, 0);
     splitter->setSizes({820, 300});
     layout->addWidget(splitter, 1);
-
-    // 进度条（独立一行，平滑过渡）
-    progress = new AnimatedProgressBar(this);
-    progress->setRange(0, 100);
-    progress->setTextVisible(true);
-    progress->hide();
-    layout->addWidget(progress);
 
     // 底部状态栏：卡片化，状态左、汇总右
     auto* bottomCard = new QFrame;
@@ -806,8 +834,13 @@ void MainWindow::onScan()
     btnClean->setEnabled(false);
     btnKill->setEnabled(false);
     btnDisable->setEnabled(false);
-    progress->show();
-    progress->setValue(0);
+    if (ring_) {
+        ring_->setBusy(true);
+        ring_->setValue(0);
+        ring_->setCenterText("0%");
+        ring_->setSubText("正在扫描…");
+    }
+    if (heroSub_) heroSub_->setText("正在扫描系统，请稍候…");
     statusLabel->setText("正在扫描…");
 
     const QSet<SubCategory> enabled = enabledSubs();
@@ -837,9 +870,15 @@ void MainWindow::onScan()
         btnClean->setEnabled(true);
         btnKill->setEnabled(true);
         btnDisable->setEnabled(true);
-        progress->setValue(100);
-        QTimer::singleShot(600, progress, &QWidget::hide);
-        statusLabel->setText(QString("扫描完成，共 %1 项").arg(modelFile_->totalCount() + modelProc_->totalCount()));
+        if (ring_) {
+            ring_->setBusy(false);
+            ring_->setValue(100);
+            ring_->setCenterText("✓");
+            ring_->setSubText("扫描完成");
+        }
+        const int total = modelFile_->totalCount() + modelProc_->totalCount();
+        if (heroSub_) heroSub_->setText(QString("扫描完成，共发现 %1 项可清理 / 风险条目").arg(total));
+        statusLabel->setText(QString("扫描完成，共 %1 项").arg(total));
         refreshSummary();
         refreshDriveCombo();
         refreshChart();
@@ -1228,9 +1267,14 @@ void MainWindow::updateProcessEmptyState()
 
 void MainWindow::refreshSummary()
 {
-    summaryLabel->setText(QString("已选 %1 项，预计释放 %2")
-        .arg(modelFile_->selectedItems().size())
-        .arg(fsutil::formatSize(modelFile_->selectedSize())));
+    const int sel = modelFile_->selectedItems().size();
+    const QString size = fsutil::formatSize(modelFile_->selectedSize());
+    summaryLabel->setText(QString("已选 %1 项，预计释放 %2").arg(sel).arg(size));
+    if (heroSummary_) {
+        heroSummary_->setText(sel > 0
+            ? QString("已选 %1 项，预计可释放 %2").arg(sel).arg(size)
+            : QString("勾选列表中的条目后，即可安全清理"));
+    }
 }
 
 void MainWindow::refreshDriveCombo()
