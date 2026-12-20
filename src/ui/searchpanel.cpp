@@ -1,4 +1,6 @@
 #include "searchpanel.h"
+#include "apptheme.h"
+#include "theme.h"
 #include "filesystemutil.h"
 
 #include <QLineEdit>
@@ -6,6 +8,8 @@
 #include <QPushButton>
 #include <QTableView>
 #include <QLabel>
+#include <QWidget>
+#include <QSize>
 #include <QVBoxLayout>
 #include <QHBoxLayout>
 #include <QFrame>
@@ -219,6 +223,41 @@ void SearchPanel::buildUi()
     auto* tableCardLayout = new QVBoxLayout(tableCard);
     tableCardLayout->setContentsMargins(12, 12, 12, 12);
     tableCardLayout->addWidget(table_);
+
+    // 空态引导：无检索结果时展示
+    emptyState_ = new QWidget(tableCard);
+    emptyState_->setObjectName("emptyState");
+    auto* emptyLayout = new QVBoxLayout(emptyState_);
+    emptyLayout->setSpacing(10);
+    auto* emptyBadge = new QLabel(emptyState_);
+    emptyBadge->setFixedSize(96, 96);
+    emptyBadge->setAlignment(Qt::AlignCenter);
+    {
+        const QColor pc(ThemeConfig::load().primary());
+        emptyBadge->setStyleSheet(QString(
+            "background-color: rgba(%1, %2, %3, 0.10); border-radius: 48px;")
+            .arg(pc.red()).arg(pc.green()).arg(pc.blue()));
+        emptyBadge->setPixmap(tintedSvgIcon(":/icons/search.svg", pc, QSize(42, 42)));
+    }
+    auto* emptyTitle = new QLabel("暂无检索结果", emptyState_);
+    emptyTitle->setObjectName("emptyTitle");
+    emptyTitle->setAlignment(Qt::AlignCenter);
+    auto* emptyHint = new QLabel("输入关键词或调整筛选条件；索引为空时可先重建索引", emptyState_);
+    emptyHint->setObjectName("secondary");
+    emptyHint->setAlignment(Qt::AlignCenter);
+    auto* emptyRefresh = new QPushButton("重建索引", emptyState_);
+    emptyRefresh->setObjectName("primary");
+    emptyRefresh->setFixedSize(140, 38);
+    connect(emptyRefresh, &QPushButton::clicked, this, &SearchPanel::rebuildIndex);
+    emptyLayout->addStretch(1);
+    emptyLayout->addWidget(emptyBadge, 0, Qt::AlignCenter);
+    emptyLayout->addWidget(emptyTitle);
+    emptyLayout->addWidget(emptyHint);
+    emptyLayout->addSpacing(6);
+    emptyLayout->addWidget(emptyRefresh, 0, Qt::AlignCenter);
+    emptyLayout->addStretch(1);
+    tableCardLayout->addWidget(emptyState_, 1);
+
     layout->addWidget(tableCard, 1);
 
     auto* bottomCard = new QFrame;
@@ -243,6 +282,7 @@ void SearchPanel::buildUi()
     connect(btnOpenDir_,  &QPushButton::clicked, this, &SearchPanel::openContainingFolder);
     connect(btnCopyPath_, &QPushButton::clicked, this, &SearchPanel::copySelectedPath);
     connect(table_, &QTableView::doubleClicked, this, &SearchPanel::openContainingFolder);
+    updateEmptyState();
 }
 
 void SearchPanel::refreshDriveCombo()
@@ -336,6 +376,7 @@ void SearchPanel::runSearch()
         // 空关键词不一次性渲染全量索引，避免内存与卡顿；提示输入关键词。
         model_->clear();
         statusLabel_->setText(QString("索引就绪，共 %1 项；输入关键词开始检索。").arg(index_.count()));
+        updateEmptyState();
         return;
     }
 
@@ -344,6 +385,12 @@ void SearchPanel::runSearch()
     model_->setItems(hits);
     const bool truncated = index_.count() > kMaxResults && hits.size() >= kMaxResults;
     statusLabel_->setText(QString("命中 %1 项%2").arg(hits.size()).arg(truncated ? "（已截断，细化关键词以缩小范围）" : ""));
+    updateEmptyState();
+}
+
+void SearchPanel::updateEmptyState()
+{
+    if (emptyState_ && model_) emptyState_->setVisible(model_->rowCount() == 0);
 }
 
 void SearchPanel::openContainingFolder()

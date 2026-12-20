@@ -210,8 +210,8 @@ QTableView {
 }
 QTableView::item { padding: 9px 12px; }
 QHeaderView::section {
-    background-color: transparent;
-    color: #A6B6C4;
+    background-color: #1B242E;
+    color: #CBD7E1;
     border: none;
     border-bottom: 1px solid rgba(255, 255, 255, 0.08);
     padding: 9px 12px;

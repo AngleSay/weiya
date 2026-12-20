@@ -11,6 +11,7 @@ class QComboBox;
 class QPushButton;
 class QTableView;
 class QLabel;
+class QWidget;
 
 namespace dc {
 
@@ -53,6 +54,7 @@ private slots:
 
 private:
     void buildUi();
+    void updateEmptyState();
     indexer::IndexQuery currentQuery() const;
     void refreshDriveCombo();
 
@@ -72,6 +74,7 @@ private:
     QPushButton* btnCopyPath_  = nullptr;
     QTableView*  table_        = nullptr;
     QLabel*      statusLabel_  = nullptr;
+    QWidget*     emptyState_   = nullptr;
     QFutureWatcher<void>* rebuildWatcher_ = nullptr;
 
     bool indexReady_ = false;

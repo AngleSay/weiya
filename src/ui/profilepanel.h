@@ -4,6 +4,7 @@
 class QTableView;
 class QPushButton;
 class QLabel;
+class QWidget;
 
 namespace dc {
 
@@ -28,11 +29,13 @@ private slots:
 
 private:
     void buildUi();
+    void updateEmptyState();
     QList<ResultItem> selectedItems() const;
 
     ResultModel* model_   = nullptr;
     QTableView*  table_   = nullptr;
     QLabel*      hint_    = nullptr;
+    QWidget*     emptyState_ = nullptr;
 
     QPushButton* btnRefresh_ = nullptr;
     QPushButton* btnLocate_ = nullptr;

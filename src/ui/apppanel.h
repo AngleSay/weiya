@@ -10,6 +10,7 @@ class QTableView;
 class QLabel;
 class QStandardItemModel;
 class QComboBox;
+class QWidget;
 
 namespace dc {
 
@@ -33,6 +34,7 @@ private slots:
 private:
     void buildUi();
     void fillTable(const QList<ResultItem>& items);
+    void updateEmptyState();
 
     QList<ResultItem> items_;       // 全量枚举结果
     QList<ResultItem> shownItems_;   // 当前表格展示结果（行号对应）
@@ -45,6 +47,7 @@ private:
     QPushButton* btnUninstall_ = nullptr;
     QTableView*  table_      = nullptr;
     QLabel*      statusLabel_ = nullptr;
+    QWidget*     emptyState_  = nullptr;
     QFutureWatcher<void>* watcher_ = nullptr;
     bool loaded_ = false;
 };

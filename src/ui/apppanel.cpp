@@ -1,5 +1,6 @@
 #include "apppanel.h"
 #include "apptheme.h"
+#include "theme.h"
 #include "filesystemutil.h"
 #include "scanner/installedappscanner.h"
 #include "cleaner/uninstaller.h"
@@ -12,6 +13,7 @@
 #include <QVBoxLayout>
 #include <QHBoxLayout>
 #include <QFrame>
+#include <QWidget>
 #include <QHeaderView>
 #include <QStandardItemModel>
 #include <QDesktopServices>
@@ -96,6 +98,41 @@ void AppPanel::buildUi()
     auto* tableCardLayout = new QVBoxLayout(tableCard);
     tableCardLayout->setContentsMargins(12, 12, 12, 12);
     tableCardLayout->addWidget(table_);
+
+    // 空态引导：无软件数据时展示
+    emptyState_ = new QWidget(tableCard);
+    emptyState_->setObjectName("emptyState");
+    auto* emptyLayout = new QVBoxLayout(emptyState_);
+    emptyLayout->setSpacing(10);
+    auto* emptyBadge = new QLabel(emptyState_);
+    emptyBadge->setFixedSize(96, 96);
+    emptyBadge->setAlignment(Qt::AlignCenter);
+    {
+        const QColor pc(ThemeConfig::load().primary());
+        emptyBadge->setStyleSheet(QString(
+            "background-color: rgba(%1, %2, %3, 0.10); border-radius: 48px;")
+            .arg(pc.red()).arg(pc.green()).arg(pc.blue()));
+        emptyBadge->setPixmap(tintedSvgIcon(":/icons/app.svg", pc, QSize(42, 42)));
+    }
+    auto* emptyTitle = new QLabel("暂无已安装软件", emptyState_);
+    emptyTitle->setObjectName("emptyTitle");
+    emptyTitle->setAlignment(Qt::AlignCenter);
+    auto* emptyHint = new QLabel("点击下方「刷新」枚举本机已安装软件", emptyState_);
+    emptyHint->setObjectName("secondary");
+    emptyHint->setAlignment(Qt::AlignCenter);
+    auto* emptyRefresh = new QPushButton("刷新", emptyState_);
+    emptyRefresh->setObjectName("primary");
+    emptyRefresh->setFixedSize(140, 38);
+    connect(emptyRefresh, &QPushButton::clicked, this, &AppPanel::reload);
+    emptyLayout->addStretch(1);
+    emptyLayout->addWidget(emptyBadge, 0, Qt::AlignCenter);
+    emptyLayout->addWidget(emptyTitle);
+    emptyLayout->addWidget(emptyHint);
+    emptyLayout->addSpacing(6);
+    emptyLayout->addWidget(emptyRefresh, 0, Qt::AlignCenter);
+    emptyLayout->addStretch(1);
+    tableCardLayout->addWidget(emptyState_, 1);
+
     layout->addWidget(tableCard, 1);
 
     auto* bottomCard = new QFrame;
@@ -113,6 +150,7 @@ void AppPanel::buildUi()
     connect(btnCopyPath_, &QPushButton::clicked, this, &AppPanel::copyPath);
     connect(btnUninstall_, &QPushButton::clicked, this, &AppPanel::onUninstall);
     connect(table_, &QTableView::doubleClicked, this, &AppPanel::openInstallDir);
+    updateEmptyState();
 }
 
 void AppPanel::refreshIfEmpty()
@@ -187,6 +225,12 @@ void AppPanel::fillTable(const QList<ResultItem>& items)
         model_->appendRow(cells);
     }
     statusLabel_->setText(QString("共 %1 个软件").arg(items.size()));
+    updateEmptyState();
+}
+
+void AppPanel::updateEmptyState()
+{
+    if (emptyState_ && model_) emptyState_->setVisible(model_->rowCount() == 0);
 }
 
 void AppPanel::openInstallDir()

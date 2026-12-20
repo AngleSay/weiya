@@ -11,6 +11,8 @@
 #include <QFrame>
 #include <QPushButton>
 #include <QLabel>
+#include <QWidget>
+#include <QSize>
 #include <QVBoxLayout>
 #include <QHBoxLayout>
 #include <QHeaderView>
@@ -103,6 +105,41 @@ void ProfilePanel::buildUi()
     auto* tableCardLayout = new QVBoxLayout(tableCard);
     tableCardLayout->setContentsMargins(12, 12, 12, 12);
     tableCardLayout->addWidget(table_);
+
+    // 空态引导：无资料条目时展示
+    emptyState_ = new QWidget(tableCard);
+    emptyState_->setObjectName("emptyState");
+    auto* emptyLayout = new QVBoxLayout(emptyState_);
+    emptyLayout->setSpacing(10);
+    auto* emptyBadge = new QLabel(emptyState_);
+    emptyBadge->setFixedSize(96, 96);
+    emptyBadge->setAlignment(Qt::AlignCenter);
+    {
+        const QColor pc(ThemeConfig::load().primary());
+        emptyBadge->setStyleSheet(QString(
+            "background-color: rgba(%1, %2, %3, 0.10); border-radius: 48px;")
+            .arg(pc.red()).arg(pc.green()).arg(pc.blue()));
+        emptyBadge->setPixmap(tintedSvgIcon(":/icons/profile.svg", pc, QSize(42, 42)));
+    }
+    auto* emptyTitle = new QLabel("暂无受保护资料", emptyState_);
+    emptyTitle->setObjectName("emptyTitle");
+    emptyTitle->setAlignment(Qt::AlignCenter);
+    auto* emptyHint = new QLabel("点击下方「刷新」扫描本机个人资料线索", emptyState_);
+    emptyHint->setObjectName("secondary");
+    emptyHint->setAlignment(Qt::AlignCenter);
+    auto* emptyRefresh = new QPushButton("刷新", emptyState_);
+    emptyRefresh->setObjectName("primary");
+    emptyRefresh->setFixedSize(140, 38);
+    connect(emptyRefresh, &QPushButton::clicked, this, &ProfilePanel::onRefresh);
+    emptyLayout->addStretch(1);
+    emptyLayout->addWidget(emptyBadge, 0, Qt::AlignCenter);
+    emptyLayout->addWidget(emptyTitle);
+    emptyLayout->addWidget(emptyHint);
+    emptyLayout->addSpacing(6);
+    emptyLayout->addWidget(emptyRefresh, 0, Qt::AlignCenter);
+    emptyLayout->addStretch(1);
+    tableCardLayout->addWidget(emptyState_, 1);
+
     root->addWidget(tableCard, 1);
 
     connect(btnRefresh_, &QPushButton::clicked, this, &ProfilePanel::onRefresh);
@@ -128,11 +165,17 @@ QList<ResultItem> ProfilePanel::selectedItems() const
     return model_->selectedItems();
 }
 
+void ProfilePanel::updateEmptyState()
+{
+    if (emptyState_ && model_) emptyState_->setVisible(model_->rowCount() == 0);
+}
+
 void ProfilePanel::onRefresh()
 {
     auto* watcher = new QFutureWatcher<QList<ResultItem>>(this);
     connect(watcher, &QFutureWatcher<QList<ResultItem>>::finished, this, [this, watcher] {
         model_->setItems(watcher->result());
+        updateEmptyState();
         watcher->deleteLater();
     });
 
