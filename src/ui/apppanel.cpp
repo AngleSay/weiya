@@ -50,7 +50,7 @@ void AppPanel::buildUi()
     auto* toolCard = new QFrame;
     toolCard->setObjectName("card");
     auto* toolRow = new QHBoxLayout(toolCard);
-    toolRow->setContentsMargins(16, 14, 16, 14);
+    toolRow->setContentsMargins(16, 12, 16, 12);
     toolRow->setSpacing(10);
 
     editSearch_ = new QLineEdit(this);
@@ -98,9 +98,14 @@ void AppPanel::buildUi()
     tableCardLayout->addWidget(table_);
     layout->addWidget(tableCard, 1);
 
-    statusLabel_ = new QLabel("就绪", this);
+    auto* bottomCard = new QFrame;
+    bottomCard->setObjectName("statusCard");
+    auto* bottom = new QHBoxLayout(bottomCard);
+    bottom->setContentsMargins(14, 8, 14, 8);
+    statusLabel_ = new QLabel("就绪", bottomCard);
     statusLabel_->setObjectName("secondary");
-    layout->addWidget(statusLabel_);
+    bottom->addWidget(statusLabel_, 1);
+    layout->addWidget(bottomCard);
 
     connect(editSearch_, &QLineEdit::textChanged, this, &AppPanel::onSearch);
     connect(btnRefresh_, &QPushButton::clicked, this, &AppPanel::reload);

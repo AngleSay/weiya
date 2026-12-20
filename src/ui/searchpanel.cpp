@@ -113,7 +113,7 @@ void SearchPanel::buildUi()
     auto* toolCard = new QFrame;
     toolCard->setObjectName("card");
     auto* toolRow = new QHBoxLayout(toolCard);
-    toolRow->setContentsMargins(16, 14, 16, 14);
+    toolRow->setContentsMargins(16, 12, 16, 12);
     toolRow->setSpacing(10);
 
     editKeyword_ = new QLineEdit(this);
@@ -221,9 +221,14 @@ void SearchPanel::buildUi()
     tableCardLayout->addWidget(table_);
     layout->addWidget(tableCard, 1);
 
-    statusLabel_ = new QLabel("就绪", this);
+    auto* bottomCard = new QFrame;
+    bottomCard->setObjectName("statusCard");
+    auto* bottom = new QHBoxLayout(bottomCard);
+    bottom->setContentsMargins(14, 8, 14, 8);
+    statusLabel_ = new QLabel("就绪", bottomCard);
     statusLabel_->setObjectName("secondary");
-    layout->addWidget(statusLabel_);
+    bottom->addWidget(statusLabel_, 1);
+    layout->addWidget(bottomCard);
 
     // 信号
     connect(editKeyword_, &QLineEdit::textChanged, this, &SearchPanel::runSearch);

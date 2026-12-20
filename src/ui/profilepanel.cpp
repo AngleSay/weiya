@@ -55,7 +55,7 @@ void ProfilePanel::buildUi()
     auto* toolCard = new QFrame;
     toolCard->setObjectName("card");
     auto* tools = new QHBoxLayout(toolCard);
-    tools->setContentsMargins(16, 14, 16, 14);
+    tools->setContentsMargins(16, 12, 16, 12);
     tools->setSpacing(10);
 
     btnRefresh_ = new QPushButton("刷新", this);
