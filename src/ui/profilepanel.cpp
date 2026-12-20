@@ -2,6 +2,7 @@
 #include "resultmodel.h"
 #include "checkdelegate.h"
 #include "apptheme.h"
+#include "theme.h"
 #include "filesystemutil.h"
 #include "resultitem.h"
 #include "scanner/protecteddatascanner.h"
@@ -88,7 +89,7 @@ void ProfilePanel::buildUi()
     table_->setColumnWidth(3, 90);
     table_->setColumnWidth(4, 100);
     table_->setItemDelegateForColumn(ResultModel::Check,
-        new CheckDelegate(QColor("#1296DB"), table_));
+        new CheckDelegate(QColor(ThemeConfig::load().primary()), table_));
     auto* hfProf = table_->horizontalHeader();
     hfProf->setSectionResizeMode(ResultModel::Path, QHeaderView::Stretch);
     hfProf->setSectionResizeMode(ResultModel::Desc, QHeaderView::Stretch);

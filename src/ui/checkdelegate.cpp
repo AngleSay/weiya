@@ -63,7 +63,7 @@ void CheckDelegate::paint(QPainter* painter, const QStyleOptionViewItem& option,
 
     // 底色
     painter->setPen(QPen(QColor(checked ? accent_ : QColor(255, 255, 255, 56)), 1));
-    painter->setBrush(QColor(checked ? accent_ : QColor("#18222D")));
+    painter->setBrush(QColor(checked ? accent_ : QColor("#121922")));
     painter->drawRoundedRect(box, 5, 5);
 
     // 选中态对勾

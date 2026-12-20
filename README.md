@@ -1,6 +1,6 @@
 # WeiYa
 
-> 面向 Windows 10 / 11 的本地磁盘清理与自启管理工具，支持整机多磁盘扫描，不限盘符数量。C++17 + Qt6 Widgets 编写，界面采用腾讯电脑管家风格：浅色左侧导航、明亮蓝白内容区、腾讯蓝实心主按钮、白色圆角卡片与圆角方形复选框。
+> 面向 Windows 10 / 11 的本地磁盘清理与自启管理工具，支持整机多磁盘扫描，不限盘符数量。C++17 + Qt6 Widgets 编写，界面采用 Fluent / Win11 风暗色主题：深板岩卡片、细分描边、统一圆角与字号层级，主色用于主按钮、导航选中态与进度条，内置腾讯蓝 / 墨绿 / 紫金 / 石墨青四套主题色预设可切换。
 
 [![Language](https://img.shields.io/badge/language-C%2B%2B17-blue.svg)](https://en.cppreference.com/w/cpp)
 [![Qt](https://img.shields.io/badge/Qt-6-green.svg)](https://www.qt.io/)
@@ -25,7 +25,7 @@
 
 ## 截图
 
-> 界面截图待补充（腾讯管家风格主窗口），图片放在 `docs/screenshots/` 目录。
+> 界面截图待补充（暗色 Fluent 风主窗口），图片放在 `docs/screenshots/` 目录。
 
 | 主窗口 | 占用分布图 | 进程与启动项 |
 |---|---|---|

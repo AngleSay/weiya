@@ -111,10 +111,10 @@ void HostsManagerWidget::buildUi()
     schemeList_->setDragDropMode(QAbstractItemView::InternalMove);
     schemeList_->setSelectionMode(QAbstractItemView::SingleSelection);
     schemeList_->setStyleSheet(
-        "QTreeWidget { background-color: #1A232E; border: none; border-radius: 12px; color: #EDF2F7; }"
+        "QTreeWidget { background-color: #141B23; border: none; border-radius: 12px; color: #F2F6FA; }"
         "QTreeWidget::item { padding: 6px 8px; border-radius: 8px; outline: none; }"
         "QTreeWidget::item:focus { outline: none; }"
-        "QTreeWidget::item:selected { background: rgba(43,139,132,0.26); outline: none; }");
+        "QTreeWidget::item:selected { background: rgba(255,255,255,0.14); outline: none; }");
     leftCol->addWidget(schemeList_, 1);
 
     auto* schemeBtns = new QHBoxLayout;
@@ -204,9 +204,9 @@ void HostsManagerWidget::buildUi()
     entryTable_->setEditTriggers(QAbstractItemView::NoEditTriggers);
     entryTable_->verticalHeader()->setVisible(false);
     entryTable_->setStyleSheet(
-        "QTableWidget { background-color: #1A232E; border: none; border-radius: 12px; color: #EDF2F7; gridline-color: rgba(255,255,255,0.06); }"
+        "QTableWidget { background-color: #141B23; border: none; border-radius: 12px; color: #F2F6FA; gridline-color: rgba(255,255,255,0.05); }"
         "QTableWidget::item { padding: 8px 12px; }"
-        "QTableWidget::item:selected { background: rgba(43,139,132,0.26); }");
+        "QTableWidget::item:selected { background: rgba(255,255,255,0.14); }");
     rightCol->addWidget(entryTable_, 1);
 
     auto* entryBtns = new QHBoxLayout;
@@ -225,7 +225,7 @@ void HostsManagerWidget::buildUi()
     preview_ = new QPlainTextEdit(this);
     preview_->setReadOnly(true);
     preview_->setMaximumHeight(150);
-    preview_->setStyleSheet("QPlainTextEdit { background-color: #151E27; border: 1px solid rgba(255,255,255,0.12); border-radius: 10px; color: #EDF2F7; }");
+    preview_->setStyleSheet("QPlainTextEdit { background-color: #121922; border: 1px solid rgba(255,255,255,0.10); border-radius: 8px; color: #F2F6FA; }");
     preview_->setVisible(false);
     rightCol->addWidget(preview_);
 
@@ -860,7 +860,7 @@ void HostsManagerWidget::setStatus(const QString& text, bool ok)
 {
     statusLabel_->setText(text);
     statusLabel_->setStyleSheet(ok
-        ? "color:#A9BAC9; background:transparent;"
+        ? "color:#A6B6C4; background:transparent;"
         : "color:#D9534F; background:transparent;");
 }
 

@@ -460,7 +460,7 @@ QWidget* MainWindow::buildCleanPage()
     tableFile_->setItemDelegateForColumn(ResultModel::Check,
         new CheckDelegate(QColor(config_.primary()), tableFile_));
     // 路径 / 说明为辅助信息，用弱化色渲染，突出名称列
-    auto* muted = new MutedTextDelegate(QColor("#93A5B6"), tableFile_);
+    auto* muted = new MutedTextDelegate(QColor("#8A9BA9"), tableFile_);
     tableFile_->setItemDelegateForColumn(ResultModel::Path, muted);
     tableFile_->setItemDelegateForColumn(ResultModel::Desc, muted);
     tableFile_->setItemDelegateForColumn(ResultModel::Risk, new RiskDelegate(tableFile_));
@@ -618,7 +618,7 @@ QWidget* MainWindow::buildProcessPage()
     tableProc_->verticalHeader()->hide();
     tableProc_->setItemDelegateForColumn(ResultModel::Check,
         new CheckDelegate(QColor(config_.primary()), tableProc_));
-    auto* mutedProc = new MutedTextDelegate(QColor("#93A5B6"), tableProc_);
+    auto* mutedProc = new MutedTextDelegate(QColor("#8A9BA9"), tableProc_);
     tableProc_->setItemDelegateForColumn(ResultModel::Path, mutedProc);
     tableProc_->setItemDelegateForColumn(ResultModel::Desc, mutedProc);
     tableProc_->setColumnWidth(ResultModel::Check, 46);

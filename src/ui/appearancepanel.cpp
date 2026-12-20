@@ -20,7 +20,7 @@ namespace {
 QLabel* makeCaption(const QString& text, QWidget* parent)
 {
     auto* l = new QLabel(text, parent);
-    l->setStyleSheet("background: transparent; color: #A9BAC9; font-size: 12px; font-weight: 600;");
+    l->setStyleSheet("background: transparent; color: #A6B6C4; font-size: 12px; font-weight: 600;");
     return l;
 }
 
@@ -74,7 +74,7 @@ void AppearancePanel::buildUi()
 
     auto* divider1 = new QFrame(configCard);
     divider1->setFrameShape(QFrame::HLine);
-    divider1->setStyleSheet("background: rgba(255,255,255,0.09); max-height: 1px; border: none;");
+    divider1->setStyleSheet("background: rgba(255,255,255,0.08); max-height: 1px; border: none;");
     configLayout->addWidget(divider1);
 
     configLayout->addWidget(makeCaption("背景模式", this));
@@ -151,7 +151,7 @@ void AppearancePanel::buildUi()
     previewWindow_->setObjectName("previewWindow");
     previewWindow_->setMinimumHeight(280);
     previewWindow_->setStyleSheet(
-        "QFrame#previewWindow { background: #1B2530; border: 1px solid rgba(255,255,255,0.09);"
+        "QFrame#previewWindow { background: #171F29; border: 1px solid rgba(255,255,255,0.08);"
         " border-radius: 14px; }");
     auto* winLayout = new QVBoxLayout(previewWindow_);
     winLayout->setContentsMargins(0, 0, 0, 0);
@@ -170,7 +170,7 @@ void AppearancePanel::buildUi()
         winTitleLayout->addWidget(dot);
     }
     auto* winBrand = new QLabel("WeiYa", winTitle);
-    winBrand->setStyleSheet("background: transparent; color: #EDF2F7; font-size: 12px; font-weight: 700;");
+    winBrand->setStyleSheet("background: transparent; color: #F2F6FA; font-size: 12px; font-weight: 700;");
     winTitleLayout->addWidget(winBrand);
     winTitleLayout->addStretch(1);
     winLayout->addWidget(winTitle);
