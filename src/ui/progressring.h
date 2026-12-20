@@ -7,6 +7,9 @@ class QTimer;
 
 namespace dc {
 
+// 进度球状态：空闲 / 扫描中 / 完成（完成态按结果分级着色）
+enum class RingStatus { Idle, Scanning, Done };
+
 // 管家 / 360 风格的动态环形进度球：
 // - 双层圆环：暗色底环 + 主题色渐变进度弧（圆角线帽）；
 // - 中心主文本（百分比 / 状态）+ 副标题；
@@ -21,6 +24,10 @@ public:
     void setValue(int value);
     // 是否处于扫描中：开启后驱动旋转扫光与脉动光圈动画
     void setBusy(bool busy);
+    // 状态切换：完成态使用结果色着色弧与中心对勾
+    void setStatus(RingStatus status);
+    // 完成态结果色（绿 / 黄 / 红）；无效颜色回退主题色
+    void setStatusColor(const QColor& color);
     // 中心主文本 / 副标题
     void setCenterText(const QString& text);
     void setSubText(const QString& text);
@@ -53,6 +60,8 @@ private:
     QString centerText_;
     QString subText_;
     QPixmap icon_;
+    RingStatus status_ = RingStatus::Idle;
+    QColor statusColor_;
     QColor accent_ = QColor("#1296DB");
     double ringWidth_ = 16.0;
 };

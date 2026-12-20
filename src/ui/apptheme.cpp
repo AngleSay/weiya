@@ -81,6 +81,7 @@ QLabel#cardTitle {
 QLabel#secondary { color: #A6B6C4; }
 QLabel#heroTitle { font-size: 19px; font-weight: 700; color: #F2F6FA; }
 QLabel#heroSummary { font-size: 13px; font-weight: 600; color: #A6B6C4; }
+QLabel#heroMeta { font-size: 12px; font-weight: 500; color: #8A9BA9; }
 
 /* ============ 次按钮：深板面，悬浮浮起 ============ */
 QPushButton {

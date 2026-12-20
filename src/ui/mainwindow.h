@@ -69,6 +69,7 @@ private:
     // 延迟构建第 row 个独立面板（软件/检索/资料/百宝箱/设置），首次切到该页时才实例化
     void ensureLazyPage(int row);
     void refreshSummary();
+    void refreshHeroMeta();
     void refreshChart();
     void refreshDriveCombo();
     void updateEmptyState();
@@ -129,6 +130,8 @@ private:
     QLabel* sysInfoLabel       = nullptr;
     QLabel* heroSub_           = nullptr;
     QLabel* heroSummary_       = nullptr;
+    QLabel* heroLastScan_      = nullptr;
+    QLabel* heroGuard_         = nullptr;
     QTableView* tableFile_    = nullptr;
     QTableView* tableProc_    = nullptr;
     PieChartWidget* pie_      = nullptr;

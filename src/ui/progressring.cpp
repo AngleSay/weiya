@@ -60,6 +60,18 @@ void ProgressRing::setAccentColor(const QColor& color)
     update();
 }
 
+void ProgressRing::setStatus(RingStatus status)
+{
+    status_ = status;
+    update();
+}
+
+void ProgressRing::setStatusColor(const QColor& color)
+{
+    statusColor_ = color;
+    update();
+}
+
 void ProgressRing::setRingWidth(double width)
 {
     ringWidth_ = qMax(6.0, width);
@@ -120,7 +132,7 @@ void ProgressRing::paintEvent(QPaintEvent*)
     const QRectF ringRect(m, m, side - 2 * m, side - 2 * m);
     const QPointF c = ringRect.center();
 
-    // 1) 扫描中：外圈呼吸脉动光圈（半透明主题色，半径随相位正弦起伏）
+    // 1) 扫描中：外圈呼吸脉动光圈；完成态：结果色静态淡光环
     if (busy_) {
         const qreal breath = 0.5 + 0.5 * qSin(qDegreesToRadians(phase_) * 2.0);
         const qreal glowR = ringRect.width() / 2.0 + 4.0 + breath * 7.0;
@@ -129,6 +141,15 @@ void ProgressRing::paintEvent(QPaintEvent*)
         glow.setColorAt(0.75, QColor(accent_.red(), accent_.green(), accent_.blue(), 0));
         glow.setColorAt(1.0, QColor(accent_.red(), accent_.green(), accent_.blue(),
                                      static_cast<int>(18 + 16 * breath)));
+        p.setPen(Qt::NoPen);
+        p.setBrush(glow);
+        p.drawEllipse(c, glowR, glowR);
+    } else if (status_ == RingStatus::Done && statusColor_.isValid()) {
+        const qreal glowR = ringRect.width() / 2.0 + 5.0;
+        QRadialGradient glow(c, glowR);
+        glow.setColorAt(0.0, QColor(statusColor_.red(), statusColor_.green(), statusColor_.blue(), 0));
+        glow.setColorAt(0.8, QColor(statusColor_.red(), statusColor_.green(), statusColor_.blue(), 0));
+        glow.setColorAt(1.0, QColor(statusColor_.red(), statusColor_.green(), statusColor_.blue(), 30));
         p.setPen(Qt::NoPen);
         p.setBrush(glow);
         p.drawEllipse(c, glowR, glowR);
@@ -142,14 +163,16 @@ void ProgressRing::paintEvent(QPaintEvent*)
     p.setBrush(Qt::NoBrush);
     p.drawEllipse(ringRect);
 
-    // 3) 进度弧：12 点方向起顺时针，主题色渐变，圆角线帽
+    // 3) 进度弧：12 点方向起顺时针，完成态用结果色，否则主题色
+    const QColor arcColor = (status_ == RingStatus::Done && statusColor_.isValid())
+        ? statusColor_ : accent_;
     if (value_ > 0) {
         const qreal span = -value_ / 100.0 * 360.0;   // 顺时针
         QRectF arcRect = ringRect.adjusted(ringWidth_ / 2.0, ringWidth_ / 2.0,
                                            -ringWidth_ / 2.0, -ringWidth_ / 2.0);
         QConicalGradient cone(c, 90.0);
-        cone.setColorAt(0.0, accent_.lighter(125));
-        cone.setColorAt(1.0, accent_);
+        cone.setColorAt(0.0, arcColor.lighter(125));
+        cone.setColorAt(1.0, arcColor);
         QPen arcPen(QBrush(cone), ringWidth_);
         arcPen.setCapStyle(Qt::RoundCap);
         p.setPen(arcPen);
@@ -161,7 +184,7 @@ void ProgressRing::paintEvent(QPaintEvent*)
         const QPointF dot(c.x() + dotR * qCos(endAngle),
                           c.y() - dotR * qSin(endAngle));
         p.setPen(Qt::NoPen);
-        p.setBrush(accent_.lighter(140));
+        p.setBrush(arcColor.lighter(140));
         p.drawEllipse(dot, ringWidth_ * 0.28, ringWidth_ * 0.28);
     }
 
@@ -185,7 +208,9 @@ void ProgressRing::paintEvent(QPaintEvent*)
         f.setBold(true);
         f.setPointSize(22);
         p.setFont(f);
-        p.setPen(QColor("#EDF3F8"));
+        const QColor centerColor = (status_ == RingStatus::Done && statusColor_.isValid())
+            ? statusColor_ : QColor("#EDF3F8");
+        p.setPen(centerColor);
         QRectF centerBox(ringRect.left(), ringRect.top() + ringRect.height() * 0.28,
                          ringRect.width(), ringRect.height() * 0.34);
         p.drawText(centerBox, Qt::AlignCenter, centerText_);

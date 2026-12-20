@@ -65,6 +65,7 @@
 #include <QMessageBox>
 #include <QHeaderView>
 #include <QDateTime>
+#include <QSettings>
 #include <QFutureWatcher>
 #include <QtConcurrent>
 #include <QListWidget>
@@ -226,6 +227,7 @@ void MainWindow::buildUi()
     stack_->setProperty("dragHandle", true);   // 右侧内容区空白处可拖动窗口（交互控件除外）
     stack_->addWidget(buildCleanPage());       // 0 电脑清理（常驻）
     stack_->addWidget(buildProcessPage());     // 1 进程与启动（常驻）
+    refreshHeroMeta();                          // 初始化 hero 上次扫描 / 防护指标
     // 2~6 独立面板占位，首次切到对应导航行时由 ensureLazyPage 延迟构建，降低常驻内存与启动耗时
     for (int i = 2; i <= 6; ++i) stack_->addWidget(new QWidget(this));
 
@@ -265,6 +267,7 @@ void MainWindow::buildUi()
     connect(chkGuard, &QCheckBox::toggled, this, [this](bool on) {
         if (on) { guardTimer->start(); statusLabel->setText("实时防护已开启"); }
         else    { guardTimer->stop();  statusLabel->setText("实时防护已关闭"); }
+        refreshHeroMeta();
     });
     connect(comboDim, QOverload<int>::of(&QComboBox::currentIndexChanged),
             this, [this] { refreshChart(); });
@@ -393,9 +396,19 @@ QWidget* MainWindow::buildCleanPage()
     heroSummary_ = new QLabel("", heroCard);
     heroSummary_->setObjectName("heroSummary");
     heroSummary_->setStyleSheet(QString("color: %1;").arg(QColor(config_.primary()).name()));
+    heroLastScan_ = new QLabel("上次扫描：暂无记录", heroCard);
+    heroLastScan_->setObjectName("heroMeta");
+    heroGuard_ = new QLabel("实时防护：未开启", heroCard);
+    heroGuard_->setObjectName("heroMeta");
     heroText->addWidget(heroTitle);
     heroText->addWidget(heroSub_);
     heroText->addWidget(heroSummary_);
+    auto* metaRow = new QHBoxLayout;
+    metaRow->setSpacing(18);
+    metaRow->addWidget(heroLastScan_);
+    metaRow->addWidget(heroGuard_);
+    metaRow->addStretch(1);
+    heroText->addLayout(metaRow);
     auto* heroBtns = new QHBoxLayout;
     heroBtns->setSpacing(10);
     heroBtns->addWidget(btnScan);
@@ -871,17 +884,36 @@ void MainWindow::onScan()
         btnKill->setEnabled(true);
         btnDisable->setEnabled(true);
         if (ring_) {
+            // 按结果分级着色：存在受保护条目→红，谨慎项较多→黄，其余→绿
+            int locked = 0, caution = 0;
+            for (const auto& it : modelFile_->visibleItems()) {
+                if (it.risk == RiskLevel::Locked) ++locked;
+                else if (it.risk == RiskLevel::Caution) ++caution;
+            }
+            QColor resultColor;
+            QString verdict;
+            if (locked > 0)      { resultColor = QColor("#FF453A"); verdict = "需关注"; }
+            else if (caution >= 5) { resultColor = QColor("#FFB020"); verdict = "可清理"; }
+            else                  { resultColor = QColor("#34C759"); verdict = "状态良好"; }
+            ring_->setStatus(RingStatus::Done);
+            ring_->setStatusColor(resultColor);
             ring_->setBusy(false);
             ring_->setValue(100);
             ring_->setCenterText("✓");
-            ring_->setSubText("扫描完成");
+            ring_->setSubText(verdict);
         }
         const int total = modelFile_->totalCount() + modelProc_->totalCount();
         if (heroSub_) heroSub_->setText(QString("扫描完成，共发现 %1 项可清理 / 风险条目").arg(total));
         statusLabel->setText(QString("扫描完成，共 %1 项").arg(total));
+        // 持久化上次扫描时间，供 hero 指标展示
+        {
+            QSettings s("WeiYa", "WeiYa");
+            s.setValue("lastScanTime", QDateTime::currentDateTime().toString("yyyy-MM-dd HH:mm"));
+        }
         refreshSummary();
         refreshDriveCombo();
         refreshChart();
+        refreshHeroMeta();
         watcher->deleteLater();
     });
 
@@ -1274,6 +1306,20 @@ void MainWindow::refreshSummary()
         heroSummary_->setText(sel > 0
             ? QString("已选 %1 项，预计可释放 %2").arg(sel).arg(size)
             : QString("勾选列表中的条目后，即可安全清理"));
+    }
+}
+
+void MainWindow::refreshHeroMeta()
+{
+    if (heroLastScan_) {
+        QSettings s("WeiYa", "WeiYa");
+        const QString t = s.value("lastScanTime").toString();
+        heroLastScan_->setText(t.isEmpty() ? "上次扫描：暂无记录" : QString("上次扫描：%1").arg(t));
+    }
+    if (heroGuard_ && chkGuard) {
+        const bool on = chkGuard->isChecked();
+        heroGuard_->setText(on ? "实时防护：已开启" : "实时防护：未开启");
+        heroGuard_->setStyleSheet(on ? "color:#34C759;" : "color:#8A9BA9;");
     }
 }
 
