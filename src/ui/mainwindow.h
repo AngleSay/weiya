@@ -26,8 +26,12 @@ class QMouseEvent;
 class QEvent;
 class QSystemTrayIcon;
 class QMenu;
+class QAction;
 
 namespace dc {
+
+class FloatingWidget;
+namespace treasure { class UpdateChecker; }
 
 class ResultModel;
 class PieChartWidget;
@@ -60,6 +64,9 @@ private slots:
     void onNavChanged(int row);
     void onTrayAboutToShow();
     void showFromTray();
+    void onToggleFloating();
+    void onCheckUpdate();
+    void onToggleAutoStart(bool on);
 
 private:
     void buildUi();
@@ -170,6 +177,10 @@ private:
     // 系统托盘
     QSystemTrayIcon* trayIcon_ = nullptr;
     QMenu* trayMenu_ = nullptr;
+    FloatingWidget* floating_ = nullptr;
+    treasure::UpdateChecker* checker_ = nullptr;
+    QAction* actAutoStart_ = nullptr;
+    QAction* actFloating_ = nullptr;
 
     bool scanning_ = false;
     std::atomic<bool> scanCancel_{false};

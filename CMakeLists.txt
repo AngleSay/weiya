@@ -42,6 +42,16 @@ set(SOURCES
     src/treasure/phonegenerator.cpp
     src/treasure/idcardgenerator.cpp
     src/treasure/hostsmanager.cpp
+    src/treasure/netadapter.cpp
+    src/treasure/netconfig.cpp
+    src/treasure/netdiagnostics.cpp
+    src/treasure/hostscanner.cpp
+    src/treasure/dnsbench.cpp
+    src/treasure/autostart.cpp
+    src/treasure/updatecheck.cpp
+    src/ui/netmanagerwidget.cpp
+    src/ui/trafficchart.cpp
+    src/ui/floatingwidget.cpp
     src/ui/main.cpp
     src/ui/mainwindow.cpp
     src/ui/resultmodel.cpp
@@ -85,7 +95,7 @@ target_link_libraries(WeiYa PRIVATE Qt6::Widgets Qt6::Concurrent Qt6::Svg Qt6::N
 
 # Windows 专属库：进程内存信息、快捷方式解析、COM、文件版本信息、COM GUID
 if(WIN32)
-    target_link_libraries(WeiYa PRIVATE psapi Shell32 Ole32 version uuid taskschd)
+    target_link_libraries(WeiYa PRIVATE psapi Shell32 Ole32 version uuid taskschd iphlpapi ws2_32)
 endif()
 
 # Windows 下把多尺寸 ico 嵌入可执行文件（桌面快捷方式/任务栏图标），并构建为 GUI 子系统

@@ -5,6 +5,9 @@
 #include "apppanel.h"
 #include "appearancepanel.h"
 #include "apptheme.h"
+#include "floatingwidget.h"
+#include "treasure/updatecheck.h"
+#include "treasure/autostart.h"
 #include "backgroundwidget.h"
 #include "rainbowtitlelabel.h"
 #include "piechartwidget.h"
@@ -81,6 +84,7 @@
 #include <QStackedWidget>
 #include <QTabWidget>
 #include <QAction>
+#include <QDesktopServices>
 #include <QMenu>
 #include <QSystemTrayIcon>
 
@@ -1628,6 +1632,19 @@ void MainWindow::refreshTrayMenu()
     auto* actShow = trayMenu_->addAction(QStringLiteral("打开主窗口"));
     connect(actShow, &QAction::triggered, this, &MainWindow::showFromTray);
 
+    actFloating_ = trayMenu_->addAction(QStringLiteral("桌面挂件"));
+    actFloating_->setCheckable(true);
+    actFloating_->setChecked(floating_ != nullptr);
+    connect(actFloating_, &QAction::toggled, this, &MainWindow::onToggleFloating);
+
+    actAutoStart_ = trayMenu_->addAction(QStringLiteral("开机自启"));
+    actAutoStart_->setCheckable(true);
+    actAutoStart_->setChecked(treasure::isAutoStart());
+    connect(actAutoStart_, &QAction::toggled, this, &MainWindow::onToggleAutoStart);
+
+    auto* actUpdate = trayMenu_->addAction(QStringLiteral("检查更新"));
+    connect(actUpdate, &QAction::triggered, this, &MainWindow::onCheckUpdate);
+
     HostsManagerWidget* hostWidget =
         treasurePanel_ ? treasurePanel_->findChild<HostsManagerWidget*>() : nullptr;
     QList<treasure::HostScheme> schemes;
@@ -1667,9 +1684,61 @@ void MainWindow::showFromTray()
     activateWindow();
 }
 
+void MainWindow::onToggleFloating()
+{
+    if (actFloating_->isChecked()) {
+        if (!floating_) {
+            floating_ = new FloatingWidget();
+            floating_->show();
+        }
+    } else {
+        if (floating_) {
+            floating_->close();
+            floating_->deleteLater();
+            floating_ = nullptr;
+        }
+    }
+}
+
+void MainWindow::onToggleAutoStart(bool on)
+{
+    treasure::setAutoStart(on);
+}
+
+void MainWindow::onCheckUpdate()
+{
+    if (!checker_) {
+        checker_ = new treasure::UpdateChecker(this);
+        connect(checker_, &treasure::UpdateChecker::finished, this, [this](const treasure::UpdateInfo& info) {
+            if (!info.error.isEmpty()) {
+                makeMessageBox("warning", this, QStringLiteral("检查更新"),
+                               QStringLiteral("检查更新失败：%1").arg(info.error))->exec();
+                return;
+            }
+            if (info.hasUpdate) {
+                auto* box = makeMessageBox("question", this, QStringLiteral("发现更新"),
+                    QStringLiteral("最新版本 %1，是否前往下载？").arg(info.latestVersion));
+                if (box->exec() == QMessageBox::Yes) {
+                    QDesktopServices::openUrl(QUrl(info.url));
+                }
+            } else {
+                makeMessageBox("information", this, QStringLiteral("检查更新"),
+                               QStringLiteral("当前已是最新版本"))->exec();
+            }
+        });
+    }
+    checker_->check(QStringLiteral("2.4.0"));
+}
+
 void MainWindow::closeEvent(QCloseEvent* ev)
 {
     scanCancel_.store(true);  // 通知后台扫描尽快退出剩余扫描器
+    // 关闭主窗口时最小化到托盘（托盘菜单「退出」真正结束进程）
+    if (trayIcon_ && trayIcon_->isVisible()) {
+        hide();
+        ev->ignore();
+        return;
+    }
     QMainWindow::closeEvent(ev);
 }
 

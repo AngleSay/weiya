@@ -10,6 +10,8 @@
 #include <QSet>
 #include <QTextStream>
 #include <QTimer>
+#include <QLocalServer>
+#include <QLocalSocket>
 #include "mainwindow.h"
 #include "apptheme.h"
 #include "theme.h"
@@ -254,6 +256,22 @@ int main(int argc, char* argv[])
         return runCli(parser, parser.value("drive").toUpper(), parser.value("out"));
     }
 
+    // 单实例：已有进程在运行则直接退出，避免重复开窗
+    {
+        QLocalSocket probe;
+        probe.connectToServer(QStringLiteral("WeiYa-SingleInstance"));
+        if (probe.waitForConnected(200)) {
+            probe.write("focus");
+            probe.flush();
+            probe.waitForBytesWritten(200);
+            return 0;
+        }
+    }
+
+    auto* instanceServer = new QLocalServer(&app);
+    QLocalServer::removeServer(QStringLiteral("WeiYa-SingleInstance"));
+    instanceServer->listen(QStringLiteral("WeiYa-SingleInstance"));
+
     const dc::ThemeConfig cfg = dc::ThemeConfig::load();
     dc::applyTheme(app, cfg);
 
@@ -267,6 +285,13 @@ int main(int argc, char* argv[])
     dc::MainWindow window;
     splash->setProgress(70, QStringLiteral("正在初始化功能模块…"));
     QApplication::processEvents();
+
+    // 第二实例启动时唤醒并聚焦已有主窗口
+    QObject::connect(instanceServer, &QLocalServer::newConnection, &window, [&window] {
+        window.showNormal();
+        window.raise();
+        window.activateWindow();
+    });
 
     window.show();
     splash->setProgress(100, QStringLiteral("准备好了"));

@@ -13,6 +13,7 @@
         <file>icons/phone.svg</file>
         <file>icons/idcard.svg</file>
         <file>icons/hosts.svg</file>
+        <file>icons/network.svg</file>
         <file>icons/app_icon.png</file>
         <file>images/splash.jpg</file>
     </qresource>

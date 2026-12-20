@@ -4,6 +4,7 @@
 #include "phonegeneratorwidget.h"
 #include "idcardgeneratorwidget.h"
 #include "hostsmanagerwidget.h"
+#include "netmanagerwidget.h"
 #include "apptheme.h"
 #include "theme.h"
 
@@ -140,6 +141,9 @@ void TreasurePanel::buildUi()
         { QStringLiteral("hosts"), QStringLiteral("Hosts 管理"),
           QStringLiteral("多套本地 / 远程 hosts 方案一键启停组合，规则增删改、在线拉取、导入导出与自动备份"),
           QStringLiteral(":/icons/hosts.svg"), QString() },
+        { QStringLiteral("netmanager"), QStringLiteral("网卡管理"),
+          QStringLiteral("网卡枚举、固定 IP / DHCP / DNS 一键切换、配置库套用、主机扫描、网络诊断与 DNS 测速"),
+          QStringLiteral(":/icons/network.svg"), QString() },
     };
     for (const FeatureCard& f : features) {
         QWidget* card = buildFeatureCard(f);
@@ -299,6 +303,9 @@ QWidget* TreasurePanel::createFeatureWidget(const QString& key, QWidget* parent)
     }
     if (key == QStringLiteral("hosts")) {
         return new HostsManagerWidget(parent);
+    }
+    if (key == QStringLiteral("netmanager")) {
+        return new NetManagerWidget(parent);
     }
     auto* placeholder = new QLabel(QStringLiteral("功能开发中：%1").arg(key), parent);
     placeholder->setAlignment(Qt::AlignCenter);
