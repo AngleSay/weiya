@@ -178,6 +178,7 @@ void MainWindow::buildUi()
     // ---- 左侧导航栏（菜单）----
     auto* sideWidget = new QWidget(this);
     sideWidget->setObjectName("sidePanel");
+    sideWidget->setFixedWidth(212);  // 固定侧栏宽度，避免被品牌文字 / 列表撑宽挤压内容区
     sideWidget->setProperty("dragHandle", true);   // 侧栏空白处可拖动窗口（菜单列表等交互控件除外）
     auto* sideLayout = new QVBoxLayout(sideWidget);
     sideLayout->setContentsMargins(0, 0, 0, 0);
@@ -189,7 +190,7 @@ void MainWindow::buildUi()
     // 品牌区：名称撑起侧栏顶部视觉重心
     auto* sideBrand = new RainbowTitleLabel("WeiYa", sideWidget);
     sideBrand->setObjectName("sideBrand");
-    sideBrand->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Preferred);
+    sideBrand->setSizePolicy(QSizePolicy::Preferred, QSizePolicy::Preferred);
     sideBrand->setProperty("dragHandle", true);   // 品牌区同样可拖动窗口
     sideLayout->addWidget(sideBrand);
 
@@ -343,29 +344,29 @@ QWidget* MainWindow::buildCleanPage()
             ? info.manufacturer
             : info.manufacturer + " " + info.model;
         sysInfoLabel->setText(
-            QString("系统：%1    机型：%2（%3）    架构：%4")
-                .arg(info.osCaption, machine, info.vendor, info.arch));
+            QString("系统：%1    机型：%2")
+                .arg(info.osCaption, machine));
     }
     titleBox->addWidget(title);
     titleBox->addWidget(sysInfoLabel);
     layout->addLayout(titleBox);
 
-    // 操作条：左侧维度/磁盘筛选，右侧操作按钮
+    // 操作卡片：筛选行（下拉 + 搜索）与操作行（按钮）分两行，避免一行控件过多横向溢出、互相覆盖
     auto* toolCard = new QFrame;
     toolCard->setObjectName("card");
-    auto* toolRow = new QHBoxLayout(toolCard);
-    toolRow->setContentsMargins(16, 10, 16, 10);
-    toolRow->setSpacing(8);
+    auto* toolCol = new QVBoxLayout(toolCard);
+    toolCol->setContentsMargins(16, 12, 16, 12);
+    toolCol->setSpacing(10);
 
     comboDim = new QComboBox(this);
     comboDim->addItem("按大类");
     comboDim->addItem("按子类");
     comboDim->addItem("按磁盘");
-    comboDim->setFixedWidth(126);
+    comboDim->setFixedWidth(112);
     comboDim->setFixedHeight(34);
     comboDrive = new QComboBox(this);
     comboDrive->addItem("全部磁盘");
-    comboDrive->setFixedWidth(126);
+    comboDrive->setFixedWidth(112);
     comboDrive->setFixedHeight(34);
 
     comboRisk = new QComboBox(this);
@@ -373,45 +374,53 @@ QWidget* MainWindow::buildCleanPage()
     comboRisk->addItem("可安全清理");
     comboRisk->addItem("谨慎确认");
     comboRisk->addItem("受保护");
-    comboRisk->setFixedWidth(126);
+    comboRisk->setFixedWidth(112);
     comboRisk->setFixedHeight(34);
 
     comboSort = new QComboBox(this);
     comboSort->addItem("按大小");
     comboSort->addItem("按最近使用");
     comboSort->addItem("按名称");
-    comboSort->setFixedWidth(116);
+    comboSort->setFixedWidth(112);
     comboSort->setFixedHeight(34);
 
     searchEdit_ = new QLineEdit(this);
     searchEdit_->setPlaceholderText("搜索名称 / 路径…");
-    searchEdit_->setFixedWidth(180);
+    searchEdit_->setMinimumWidth(140);
     searchEdit_->setFixedHeight(34);
 
     btnScan      = new QPushButton("开始扫描", this);
     btnScan->setObjectName("primary");
     btnScan->setFixedHeight(34);
-    btnClean     = new QPushButton("清理所选", this);
+    btnClean     = new QPushButton("清理", this);
     btnClean->setFixedHeight(34);
-    btnSafeClean = new QPushButton("一键安全清理", this);
+    btnSafeClean = new QPushButton("安全清理", this);
     btnSafeClean->setFixedHeight(34);
-    btnSelectAll = new QPushButton("全选/取消", this);
+    btnSelectAll = new QPushButton("全选", this);
     btnSelectAll->setFixedHeight(34);
     btnHistory_  = new QPushButton("清理记录", this);
     btnHistory_->setFixedHeight(34);
     btnClean->setEnabled(false);
 
-    toolRow->addWidget(comboDim);
-    toolRow->addWidget(comboDrive);
-    toolRow->addWidget(comboRisk);
-    toolRow->addWidget(comboSort);
-    toolRow->addWidget(searchEdit_);
-    toolRow->addStretch(1);
-    toolRow->addWidget(btnSelectAll);
-    toolRow->addWidget(btnHistory_);
-    toolRow->addWidget(btnScan);
-    toolRow->addWidget(btnSafeClean);
-    toolRow->addWidget(btnClean);
+    auto* filterRow = new QHBoxLayout;
+    filterRow->setSpacing(8);
+    filterRow->addWidget(comboDim);
+    filterRow->addWidget(comboDrive);
+    filterRow->addWidget(comboRisk);
+    filterRow->addWidget(comboSort);
+    filterRow->addWidget(searchEdit_, 1);
+
+    auto* actionRow = new QHBoxLayout;
+    actionRow->setSpacing(8);
+    actionRow->addWidget(btnSelectAll);
+    actionRow->addWidget(btnHistory_);
+    actionRow->addStretch(1);
+    actionRow->addWidget(btnSafeClean);
+    actionRow->addWidget(btnScan);
+    actionRow->addWidget(btnClean);
+
+    toolCol->addLayout(filterRow);
+    toolCol->addLayout(actionRow);
     layout->addWidget(toolCard);
 
     // 结果表 + 饼图
