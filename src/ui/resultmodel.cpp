@@ -145,11 +145,10 @@ bool ResultModel::matchesFilter(const ResultItem& it) const
 {
     if (riskFilter_ && it.risk != *riskFilter_) return false;
     if (catFilter_ && it.category != *catFilter_) return false;
-    if (!keyword_.isEmpty()) {
-        const QString needle = keyword_.toLower();
-        if (!it.path.toLower().contains(needle) &&
-            !displayNameOf(it).toLower().contains(needle) &&
-            !it.description.toLower().contains(needle))
+    if (!keywordLower_.isEmpty()) {
+        if (!it.path.toLower().contains(keywordLower_) &&
+            !displayNameOf(it).toLower().contains(keywordLower_) &&
+            !it.description.toLower().contains(keywordLower_))
             return false;
     }
     return true;
@@ -182,15 +181,19 @@ void ResultModel::rebuildVisible()
     });
 
     visibleRows_.clear();
+    sourceToVisible_.clear();
     for (int idx : order) {
-        if (matchesFilter(items_[idx])) visibleRows_.append(idx);
+        if (matchesFilter(items_[idx])) {
+            sourceToVisible_.insert(idx, visibleRows_.size());
+            visibleRows_.append(idx);
+        }
     }
 }
 
-void ResultModel::setItems(const QList<ResultItem>& items)
+void ResultModel::setItems(QList<ResultItem> items)
 {
     beginResetModel();
-    items_ = items;
+    items_ = std::move(items);
     rebuildVisible();
     endResetModel();
 }
@@ -200,6 +203,7 @@ void ResultModel::clear()
     beginResetModel();
     items_.clear();
     visibleRows_.clear();
+    sourceToVisible_.clear();
     endResetModel();
 }
 
@@ -223,6 +227,7 @@ void ResultModel::setRiskFilter(std::optional<RiskLevel> level)
 void ResultModel::setKeyword(const QString& keyword)
 {
     keyword_ = keyword.trimmed();
+    keywordLower_ = keyword_.toLower();
     beginResetModel();
     rebuildVisible();
     endResetModel();
@@ -247,14 +252,12 @@ void ResultModel::setSort(SortKey key, bool desc)
 
 bool ResultModel::isRowVisible(int row) const
 {
-    return visibleRows_.contains(row);
+    return sourceToVisible_.contains(row);
 }
 
 int ResultModel::visibleRow(int sourceRow) const
 {
-    for (int i = 0; i < visibleRows_.size(); ++i)
-        if (visibleRows_[i] == sourceRow) return i;
-    return -1;
+    return sourceToVisible_.value(sourceRow, -1);
 }
 
 int ResultModel::sourceRow(int visibleRow) const

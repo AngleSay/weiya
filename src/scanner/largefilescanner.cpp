@@ -4,6 +4,7 @@
 #include <QDir>
 #include <QFileInfo>
 #include <vector>
+#include <queue>
 #include <algorithm>
 #include <stack>
 
@@ -14,7 +15,13 @@ void LargeFileScanner::scan(QList<ResultItem>& out, ProgressCb cb)
     if (!isEnabled(SubCategory::LargeFile)) { if (cb) cb(100); return; }
 
     struct Frame { QString dir; int depth; };
-    std::vector<ResultItem> all;
+    // 小顶堆：只保留占用最大的 topN_ 条，避免全量收集后再排序。
+    struct SizeCmp {
+        bool operator()(const ResultItem& a, const ResultItem& b) const {
+            return a.sizeBytes > b.sizeBytes;
+        }
+    };
+    std::priority_queue<ResultItem, std::vector<ResultItem>, SizeCmp> heap;
     constexpr int kMaxDepth = 8;
     long long visited = 0;
 
@@ -43,7 +50,13 @@ void LargeFileScanner::scan(QList<ResultItem>& out, ProgressCb cb)
                     item.sizeBytes   = fi.size();
                     item.description = "大文件";
                     item.isDirectory = false;
-                    all.push_back(item);
+
+                    if (topN_ <= 0 || static_cast<int>(heap.size()) < topN_) {
+                        heap.push(item);
+                    } else if (item.sizeBytes > heap.top().sizeBytes) {
+                        heap.pop();
+                        heap.push(item);
+                    }
                 }
             }
             if (++visited % 200 == 0 && cb) cb(60);
@@ -51,12 +64,15 @@ void LargeFileScanner::scan(QList<ResultItem>& out, ProgressCb cb)
         if (cb) cb(60);
     }
 
-    std::sort(all.begin(), all.end(), [](const ResultItem& a, const ResultItem& b) {
-        return a.sizeBytes > b.sizeBytes;
-    });
-
-    const int n = std::min<int>(topN_, all.size());
-    for (int i = 0; i < n; ++i) out.push_back(all[i]);
+    // 小顶堆弹出顺序从小到大，反转后按占用从大到小输出。
+    std::vector<ResultItem> all;
+    all.reserve(heap.size());
+    while (!heap.empty()) {
+        all.push_back(heap.top());
+        heap.pop();
+    }
+    std::reverse(all.begin(), all.end());
+    for (auto& e : all) out.push_back(std::move(e));
     if (cb) cb(100);
 }
 

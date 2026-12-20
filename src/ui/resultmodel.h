@@ -1,6 +1,7 @@
 #pragma once
 #include <QAbstractTableModel>
 #include <QColor>
+#include <QHash>
 #include <optional>
 #include "resultitem.h"
 
@@ -31,7 +32,7 @@ public:
     // 供风险委托读取档位
     static constexpr int RiskRole = Qt::UserRole + 1;
 
-    void setItems(const QList<ResultItem>& items);
+    void setItems(QList<ResultItem> items);
     void clear();
     void selectAll(bool on);
 
@@ -67,9 +68,11 @@ private:
 
     QList<ResultItem> items_;
     QList<int> visibleRows_;
+    QHash<int, int> sourceToVisible_;  // 源行 → 可见行反查，避免线性查找
     std::optional<RiskLevel> riskFilter_;
     std::optional<dc::Category>   catFilter_;
     QString keyword_;
+    QString keywordLower_;
     SortKey sortKey_ = SortKey::Size;
     bool    sortDesc_ = true;
 };

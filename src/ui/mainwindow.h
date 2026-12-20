@@ -65,6 +65,8 @@ private:
     QWidget* buildCleanPage();
     QWidget* buildProcessPage();
     QWidget* buildSettingsPage();
+    // 延迟构建第 row 个独立面板（软件/检索/资料/百宝箱/设置），首次切到该页时才实例化
+    void ensureLazyPage(int row);
     void refreshSummary();
     void refreshChart();
     void refreshDriveCombo();
@@ -85,6 +87,7 @@ protected:
     void mouseReleaseEvent(QMouseEvent* ev) override;
     void mouseDoubleClickEvent(QMouseEvent* ev) override;
     bool eventFilter(QObject* obj, QEvent* ev) override;
+    void closeEvent(QCloseEvent* ev) override;
 
 private:
     // 命中检测：根据指针位置判断属于哪条边缘/角（返回 Qt::Edge 位掩码）
@@ -163,6 +166,7 @@ private:
     QMenu* trayMenu_ = nullptr;
 
     bool scanning_ = false;
+    std::atomic<bool> scanCancel_{false};
     std::atomic<int> scanDone_{0};
     int scanTotal_ = 0;
     QStringList monitorLog_;

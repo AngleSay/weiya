@@ -15,11 +15,15 @@ public:
 
 protected:
     void paintEvent(QPaintEvent* ev) override;
+    void showEvent(QShowEvent* e) override;
+    void hideEvent(QHideEvent* e) override;
+    void changeEvent(QEvent* e) override;
 
 private slots:
     void advance();
 
 private:
+    bool isMinimized() const;
     QTimer* timer_ = nullptr;
     int phase_ = 0;   // 0..255 流光相位
 };

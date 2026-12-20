@@ -52,21 +52,7 @@ QString companyNameOf(const QString& imagePath)
 void ProcessScanner::scan(QList<ResultItem>& out, ProgressCb cb)
 {
 #ifdef _WIN32
-    // 先遍历一遍快照统计进程总数，便于枚举过程中分步回调进度。
-    int total = 0;
-    {
-        HANDLE countSnap = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0);
-        if (countSnap != INVALID_HANDLE_VALUE) {
-            PROCESSENTRY32W e;
-            e.dwSize = sizeof(e);
-            if (Process32FirstW(countSnap, &e)) {
-                ++total;
-                while (Process32NextW(countSnap, &e)) ++total;
-            }
-            CloseHandle(countSnap);
-        }
-    }
-
+    // 单次进程快照枚举；进度按已处理条目数估算，避免再开一次统计快照。
     HANDLE snap = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0);
     if (snap == INVALID_HANDLE_VALUE) {
         if (cb) cb(100);
@@ -126,7 +112,7 @@ void ProcessScanner::scan(QList<ResultItem>& out, ProgressCb cb)
         item.allPids     = QStringList{ QString::number(pe.th32ProcessID) };
         raw.push_back(item);
         ++done;
-        if (cb && total > 0) cb(done * 100 / total);
+        if (cb) cb(qBound(0, done, 99));
     } while (Process32NextW(snap, &pe));
 
     CloseHandle(snap);

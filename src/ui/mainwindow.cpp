@@ -42,6 +42,11 @@
 #include <QPushButton>
 #include <QProgressBar>
 #include <QLabel>
+#include <QCloseEvent>
+#include <memory>
+#include <vector>
+#include <typeinfo>
+#include <QDebug>
 #include <QTableView>
 #include <QComboBox>
 #include <QFrame>
@@ -218,44 +223,10 @@ void MainWindow::buildUi()
     stack_ = new QStackedWidget(this);
     stack_->setObjectName("stackRoot");
     stack_->setProperty("dragHandle", true);   // 右侧内容区空白处可拖动窗口（交互控件除外）
-    stack_->addWidget(buildCleanPage());       // 0 电脑清理
-    stack_->addWidget(buildProcessPage());     // 1 进程与启动
-    appPanel_ = new AppPanel(this);
-    stack_->addWidget(appPanel_);              // 2 软件管理
-    searchPanel_ = new SearchPanel(this);
-    stack_->addWidget(searchPanel_);           // 3 文件检索
-    profilePanel_ = new ProfilePanel(this);
-    stack_->addWidget(profilePanel_);          // 4 个人资料
-    treasurePanel_ = new TreasurePanel(this);
-    auto* treasureScroll = new QScrollArea(this);
-    treasureScroll->setObjectName("pageScroll");
-    treasureScroll->setWidget(treasurePanel_);
-    treasureScroll->setWidgetResizable(true);
-    treasureScroll->setFrameShape(QFrame::NoFrame);
-    treasureScroll->viewport()->setAutoFillBackground(false);
-    treasureScroll->viewport()->setStyleSheet(QStringLiteral("background-color: transparent;"));
-    {
-        QPalette vp = treasureScroll->viewport()->palette();
-        vp.setColor(QPalette::Window, Qt::transparent);
-        treasureScroll->viewport()->setPalette(vp);
-    }
-    treasureScroll->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
-    stack_->addWidget(treasureScroll);         // 5 百宝箱
-
-    // 设置页：扫描设置 + 外观 作为内部子标签
-    auto* settingsTabs = new QTabWidget(this);
-    settingsTabs->setObjectName("settingsTabs");
-    settingsTabs->addTab(buildSettingsPage(), "扫描设置");
-    appearancePanel_ = new AppearancePanel(this);
-    settingsTabs->addTab(appearancePanel_, "外观");
-    stack_->addWidget(settingsTabs);           // 5 设置
-
-    connect(appearancePanel_, &AppearancePanel::themeApplied, this, [this](const ThemeConfig& cfg) {
-        config_ = cfg;
-        applyTheme(*static_cast<QApplication*>(qApp), cfg);
-        if (background_) background_->setTheme(cfg);
-        if (pie_) pie_->setAccentColor(QColor(cfg.primary()));
-    });
+    stack_->addWidget(buildCleanPage());       // 0 电脑清理（常驻）
+    stack_->addWidget(buildProcessPage());     // 1 进程与启动（常驻）
+    // 2~6 独立面板占位，首次切到对应导航行时由 ensureLazyPage 延迟构建，降低常驻内存与启动耗时
+    for (int i = 2; i <= 6; ++i) stack_->addWidget(new QWidget(this));
 
     auto* body = new QWidget(central);
     body->setObjectName("bodyRoot");
@@ -734,8 +705,70 @@ QWidget* MainWindow::buildSettingsPage()
     return page;
 }
 
+void MainWindow::ensureLazyPage(int row)
+{
+    if (row < 2 || row > 6 || !stack_) return;
+    QWidget* real = nullptr;
+    switch (row) {
+    case 2:
+        if (!appPanel_) appPanel_ = new AppPanel(this);
+        real = appPanel_;
+        break;
+    case 3:
+        if (!searchPanel_) searchPanel_ = new SearchPanel(this);
+        real = searchPanel_;
+        break;
+    case 4:
+        if (!profilePanel_) profilePanel_ = new ProfilePanel(this);
+        real = profilePanel_;
+        break;
+    case 5: {
+        if (treasurePanel_) return;  // 已构建过，直接复用
+        treasurePanel_ = new TreasurePanel(this);
+        auto* scroll = new QScrollArea(this);
+        scroll->setObjectName("pageScroll");
+        scroll->setWidget(treasurePanel_);
+        scroll->setWidgetResizable(true);
+        scroll->setFrameShape(QFrame::NoFrame);
+        scroll->viewport()->setAutoFillBackground(false);
+        scroll->viewport()->setStyleSheet(QStringLiteral("background-color: transparent;"));
+        QPalette vp = scroll->viewport()->palette();
+        vp.setColor(QPalette::Window, Qt::transparent);
+        scroll->viewport()->setPalette(vp);
+        scroll->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+        real = scroll;
+        break;
+    }
+    case 6: {
+        if (appearancePanel_) return;  // 已构建过，直接复用
+        auto* tabs = new QTabWidget(this);
+        tabs->setObjectName("settingsTabs");
+        tabs->addTab(buildSettingsPage(), "扫描设置");
+        appearancePanel_ = new AppearancePanel(this);
+        tabs->addTab(appearancePanel_, "外观");
+        connect(appearancePanel_, &AppearancePanel::themeApplied, this, [this](const ThemeConfig& cfg) {
+            config_ = cfg;
+            applyTheme(*static_cast<QApplication*>(qApp), cfg);
+            if (background_) background_->setTheme(cfg);
+            if (pie_) pie_->setAccentColor(QColor(cfg.primary()));
+        });
+        real = tabs;
+        break;
+    }
+    }
+    if (real) {
+        QWidget* old = stack_->widget(row);
+        if (old && old != real) {
+            stack_->insertWidget(row, real);
+            stack_->removeWidget(old);
+            old->deleteLater();
+        }
+    }
+}
+
 void MainWindow::onNavChanged(int row)
 {
+    ensureLazyPage(row);
     if (stack_) stack_->setCurrentIndex(row);
     if (searchPanel_ && stack_->currentWidget() == searchPanel_) {
         searchPanel_->rebuildIfEmpty();
@@ -758,6 +791,7 @@ void MainWindow::onScan()
 {
     if (scanning_) return;
     scanning_ = true;
+    scanCancel_.store(false);
     setWindowTitle("WeiYa - 正在扫描…");
     btnScan->setEnabled(false);
     btnClean->setEnabled(false);
@@ -783,8 +817,8 @@ void MainWindow::onScan()
             else
                 fileItems << it;
         }
-        modelFile_->setItems(fileItems);
-        modelProc_->setItems(procItems);
+        modelFile_->setItems(std::move(fileItems));
+        modelProc_->setItems(std::move(procItems));
         updateEmptyState();
         updateProcessEmptyState();
 
@@ -806,24 +840,25 @@ void MainWindow::onScan()
     QFuture<QList<ResultItem>> future = QtConcurrent::run([=]() {
         QList<ResultItem> out;
 
-        QList<BaseScanner*> scanners;
-        scanners << new EmptyFolderScanner();
-        scanners << new JunkFileScanner();
-        scanners << new LargeFileScanner();
-        scanners << new DuplicateFileScanner();
-        scanners << new IdleFileScanner();
-        scanners << new InstalledAppScanner();
-        scanners << new ProcessScanner();
-        scanners << new StartupScanner();
-        scanners << new ShortcutScanner();
-        scanners << new ChatCacheScanner();
-        scanners << new RegOrphanScanner();
-        scanners << new PrivacyTraceScanner();
+        // 扫描器由 unique_ptr 持有，lambda 结束自动释放，避免每轮扫描泄漏实例。
+        std::vector<std::unique_ptr<BaseScanner>> scanners;
+        scanners.push_back(std::make_unique<EmptyFolderScanner>());
+        scanners.push_back(std::make_unique<JunkFileScanner>());
+        scanners.push_back(std::make_unique<LargeFileScanner>());
+        scanners.push_back(std::make_unique<DuplicateFileScanner>());
+        scanners.push_back(std::make_unique<IdleFileScanner>());
+        scanners.push_back(std::make_unique<InstalledAppScanner>());
+        scanners.push_back(std::make_unique<ProcessScanner>());
+        scanners.push_back(std::make_unique<StartupScanner>());
+        scanners.push_back(std::make_unique<ShortcutScanner>());
+        scanners.push_back(std::make_unique<ChatCacheScanner>());
+        scanners.push_back(std::make_unique<RegOrphanScanner>());
+        scanners.push_back(std::make_unique<PrivacyTraceScanner>());
 
         // 外置阈值配置：大文件 / 重复文件 / 闲置分代 / 软件收录条数
         const rules::ScanThresholds th = rules::loadScanThresholds();
 
-        scanTotal_ = scanners.size();
+        scanTotal_ = static_cast<int>(scanners.size());
         scanDone_.store(0);
         auto progressCb = [this](int local) {
             const int done = scanDone_.load();
@@ -832,26 +867,38 @@ void MainWindow::onScan()
             emit progressChanged(qBound(0, overall, 99));
         };
 
-        for (BaseScanner* s : scanners) {
+        for (auto& s : scanners) {
             s->setRoots(roots);
             s->setEnabledSubs(enabled);
-            if (auto* lfs = dynamic_cast<LargeFileScanner*>(s)) {
+            if (auto* lfs = dynamic_cast<LargeFileScanner*>(s.get())) {
                 lfs->setMinSizeMB(th.largeFileMinMB);
                 lfs->setTopN(th.largeFileTopN);
-            } else if (auto* dfs = dynamic_cast<DuplicateFileScanner*>(s)) {
+            } else if (auto* dfs = dynamic_cast<DuplicateFileScanner*>(s.get())) {
                 dfs->setMinSizeMB(th.duplicateMinMB);
-            } else if (auto* idle = dynamic_cast<IdleFileScanner*>(s)) {
+            } else if (auto* idle = dynamic_cast<IdleFileScanner*>(s.get())) {
                 idle->setActiveDays(th.idleActiveDays);
                 idle->setLowDays(th.idleLowDays);
                 idle->setOldDays(th.idleOldDays);
                 idle->setMinSizeMB(th.idleMinMB);
                 idle->setTopN(th.idleTopN);
-            } else if (auto* ias = dynamic_cast<InstalledAppScanner*>(s)) {
+            } else if (auto* ias = dynamic_cast<InstalledAppScanner*>(s.get())) {
                 ias->setTopN(th.installedAppTopN);
             }
-            s->scan(out, progressCb);
+            // 单扫描器异常隔离：某个扫描器失败不拖垮整轮扫描。
+            try {
+                s->scan(out, progressCb);
+            } catch (const std::exception& e) {
+                qWarning("scanner %s failed: %s", typeid(*s).name(), e.what());
+            } catch (...) {
+                qWarning("scanner %s failed: unknown exception", typeid(*s).name());
+            }
             scanDone_.fetch_add(1);
+            if (scanCancel_.load()) break;  // 收到取消请求：跳过剩余扫描器
         }
+
+        // 结果条数兜底：极端全盘扫描避免条目无限膨胀压垮模型与表格。
+        constexpr int kMaxResultItems = 20000;
+        if (out.size() > kMaxResultItems) out.erase(out.begin() + kMaxResultItems, out.end());
 
         // 兜底补全条目所属磁盘
         for (ResultItem& it : out) {
@@ -1519,6 +1566,12 @@ void MainWindow::showFromTray()
     showNormal();
     raise();
     activateWindow();
+}
+
+void MainWindow::closeEvent(QCloseEvent* ev)
+{
+    scanCancel_.store(true);  // 通知后台扫描尽快退出剩余扫描器
+    QMainWindow::closeEvent(ev);
 }
 
 } // namespace dc

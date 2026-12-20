@@ -5,6 +5,9 @@
 #include <QLinearGradient>
 #include <QPaintEvent>
 #include <QFontMetrics>
+#include <QShowEvent>
+#include <QHideEvent>
+#include <QWidget>
 
 namespace dc {
 
@@ -36,6 +39,34 @@ void RainbowTitleLabel::advance()
 {
     phase_ = (phase_ + 4) % 256;
     update();
+}
+
+void RainbowTitleLabel::showEvent(QShowEvent* e)
+{
+    QLabel::showEvent(e);
+    if (timer_ && !isMinimized()) timer_->start(33);
+}
+
+void RainbowTitleLabel::hideEvent(QHideEvent* e)
+{
+    QLabel::hideEvent(e);
+    if (timer_) timer_->stop();
+}
+
+void RainbowTitleLabel::changeEvent(QEvent* e)
+{
+    QLabel::changeEvent(e);
+    if (e->type() == QEvent::WindowStateChange) {
+        if (timer_) {
+            if (isMinimized()) timer_->stop();
+            else if (isVisible()) timer_->start(33);
+        }
+    }
+}
+
+bool RainbowTitleLabel::isMinimized() const
+{
+    return windowState() & Qt::WindowMinimized;
 }
 
 void RainbowTitleLabel::paintEvent(QPaintEvent* ev)

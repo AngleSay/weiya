@@ -56,6 +56,9 @@ private:
     bool passFilter(const IndexEntry& e, const IndexQuery& q) const;
     static bool matchKeyword(const QString& name, const QString& keyword);
 
+    // 索引条目上限兜底：极端全盘扫描避免索引无限膨胀。
+    static constexpr int kMaxEntries = 200000;
+
     QList<IndexEntry> entries_;
     IndexSource source_ = IndexSource::DirectoryWalk;
 };

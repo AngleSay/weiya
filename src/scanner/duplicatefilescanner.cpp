@@ -50,44 +50,49 @@ void DuplicateFileScanner::scan(QList<ResultItem>& out, ProgressCb cb)
     }
     if (cb) cb(30);
 
-    // 2) 同大小组先算头部哈希（64KB）预筛，头部不同必然不重复，
-    //    仅剩的候选再做全量 SHA-256，避免大文件整盘读两遍。
+    // 2) 按大小组逐组处理：先算头部哈希（64KB）预筛，仅剩候选再做全量 SHA-256；
+    //    每组处理完即释放组内哈希，避免三层全局哈希同时驻留抬高峰值内存。
     constexpr qint64 kHeadBytes = 64 * 1024;
-    QHash<QString, QVector<FileEntry>> byHead;
     for (auto it = bySize.begin(); it != bySize.end(); ++it) {
-        if (it.value().size() < 2) continue;
-        for (const FileEntry& e : it.value()) {
+        QVector<FileEntry>& group = it.value();
+        if (group.size() < 2) continue;
+
+        QHash<QString, QVector<FileEntry>> byHead;
+        for (const FileEntry& e : group) {
             const QString h = hash::fileSha256Head(e.path, kHeadBytes);
             if (!h.isEmpty()) byHead[QString::number(e.size) + "|" + h].push_back(e);
         }
-    }
-    if (cb) cb(60);
+        group.clear();  // 组内头部预筛完成，释放文件路径列表
 
-    QHash<QString, QVector<FileEntry>> byHash;
-    for (auto it = byHead.begin(); it != byHead.end(); ++it) {
-        if (it.value().size() < 2) continue;
-        for (const FileEntry& e : it.value()) {
-            QString h = hash::fileSha256(e.path);
-            if (!h.isEmpty()) byHash[QString::number(e.size) + "|" + h].push_back(e);
-        }
-    }
-    if (cb) cb(80);
+        for (auto hh = byHead.begin(); hh != byHead.end(); ++hh) {
+            QVector<FileEntry>& headGroup = hh.value();
+            if (headGroup.size() < 2) continue;
 
-    // 3) 每组保留第一条作为原件，其余列为重复文件
-    for (auto it = byHash.begin(); it != byHash.end(); ++it) {
-        const QVector<FileEntry>& group = it.value();
-        if (group.size() < 2) continue;
-        for (int i = 1; i < group.size(); ++i) {
-            ResultItem item;
-            item.category    = Category::DuplicateFile;
-            item.subCategory = SubCategory::DuplicateFile;
-            item.path        = group[i].path;
-            item.sizeBytes   = group[i].size;
-            item.description = "重复文件";
-            item.isDirectory = false;
-            item.groupKey    = it.key();
-            out.push_back(item);
+            QHash<QString, QVector<FileEntry>> byHash;
+            for (const FileEntry& e : headGroup) {
+                QString h = hash::fileSha256(e.path);
+                if (!h.isEmpty()) byHash[QString::number(e.size) + "|" + h].push_back(e);
+            }
+            headGroup.clear();
+
+            // 每组保留第一条作为原件，其余列为重复文件
+            for (auto ht = byHash.begin(); ht != byHash.end(); ++ht) {
+                const QVector<FileEntry>& dup = ht.value();
+                if (dup.size() < 2) continue;
+                for (int i = 1; i < dup.size(); ++i) {
+                    ResultItem item;
+                    item.category    = Category::DuplicateFile;
+                    item.subCategory = SubCategory::DuplicateFile;
+                    item.path        = dup[i].path;
+                    item.sizeBytes   = dup[i].size;
+                    item.description = "重复文件";
+                    item.isDirectory = false;
+                    item.groupKey    = ht.key();
+                    out.push_back(item);
+                }
+            }
         }
+        if (cb) cb(80);
     }
     if (cb) cb(100);
 }

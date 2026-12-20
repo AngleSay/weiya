@@ -65,7 +65,7 @@ void FileIndex::rebuild(const QStringList& roots, ProgressCb cb)
                          fi.lastModified().toMSecsSinceEpoch(),
                          isDir, drive);
 
-                if (isDir) {
+                if (isDir && entries_.size() < kMaxEntries) {
                     st.push({path, f.depth + 1});
                 }
             }
@@ -79,6 +79,7 @@ void FileIndex::rebuild(const QStringList& roots, ProgressCb cb)
 void FileIndex::addEntry(const QString& path, const QString& name, const QString& ext,
                          qint64 size, qint64 modifiedMs, bool isDir, const QString& drive)
 {
+    if (entries_.size() >= kMaxEntries) return;  // 条目上限兜底
     IndexEntry e;
     e.path       = path;
     e.name       = name;
@@ -112,13 +113,14 @@ bool FileIndex::matchKeyword(const QString& name, const QString& keyword)
 {
     const QString kw = keyword.trimmed();
     if (kw.isEmpty()) return true;
+    const QString kwl = kw.toLower();
 
     if (kw.contains(QLatin1Char('*')) || kw.contains(QLatin1Char('?'))) {
         QRegularExpression re = QRegularExpression::fromWildcard(
             kw, Qt::CaseInsensitive, QRegularExpression::UnanchoredWildcardConversion);
         return re.match(name).hasMatch();
     }
-    return name.toLower().contains(kw.toLower());
+    return name.toLower().contains(kwl);
 }
 
 QList<IndexEntry> FileIndex::search(const IndexQuery& q, int maxResults) const
