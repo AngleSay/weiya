@@ -61,9 +61,9 @@ void CheckDelegate::paint(QPainter* painter, const QStyleOptionViewItem& option,
     else         btn.state |= QStyle::State_Off;
     if (option.state & QStyle::State_MouseOver) btn.state |= QStyle::State_MouseOver;
 
-    // 底色
-    painter->setPen(QPen(QColor(checked ? accent_ : QColor(255, 255, 255, 56)), 1));
-    painter->setBrush(QColor(checked ? accent_ : QColor("#121922")));
+    // 底色（未勾选态提亮描边与底板，保证复选框在深色卡片上一眼可辨）
+    painter->setPen(QPen(QColor(checked ? accent_ : QColor(255, 255, 255, 120)), 1));
+    painter->setBrush(QColor(checked ? accent_ : QColor("#1B242E")));
     painter->drawRoundedRect(box, 5, 5);
 
     // 选中态对勾
