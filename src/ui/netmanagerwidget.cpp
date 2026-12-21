@@ -218,9 +218,9 @@ QWidget* NetManagerWidget::buildLeftPanel()
     trafTitle->setObjectName(QStringLiteral("cardTitle"));
     trafHead->addWidget(trafTitle);
     trafHead->addStretch();
-    auto* dot = new QLabel(QStringLiteral("● 实时监测"), trafCard);
-    dot->setStyleSheet(QStringLiteral("color: #E5484D;"));
-    trafHead->addWidget(dot);
+    trafficStateLabel_ = new QLabel(QStringLiteral("● 实时监测"), trafCard);
+    trafficStateLabel_->setStyleSheet(QStringLiteral("color: #40C882;"));
+    trafHead->addWidget(trafficStateLabel_);
     trafLayout->addLayout(trafHead);
 
     auto* rateRow = new QHBoxLayout;
@@ -294,6 +294,7 @@ void NetManagerWidget::refreshAdapters()
 
     int shown = 0;
     int selectRow = -1;
+    int upRow = -1;
     // 视口可用宽度估算：卡片内边距 14*2、行内边距 10*2、星标 20、间距 6*2、按钮 44
     const int vpW = adapterList_->viewport()->width() > 120 ? adapterList_->viewport()->width() : 250;
     const int nameAvail = vpW - 28 - 20 - 20 - 12 - 44;
@@ -367,6 +368,7 @@ void NetManagerWidget::refreshAdapters()
         adapterList_->addItem(item);
         adapterList_->setItemWidget(item, row);
         if (!curGuid.isEmpty() && a.guid == curGuid) selectRow = shown;
+        if (a.up && upRow < 0) upRow = shown;
         ++shown;
     }
     adapterList_->blockSignals(false);
@@ -375,7 +377,8 @@ void NetManagerWidget::refreshAdapters()
     if (selectRow >= 0) {
         adapterList_->setCurrentRow(selectRow);
     } else if (adapterList_->count() > 0) {
-        adapterList_->setCurrentRow(0);
+        // 无保留选中时优先选中第一张活动网卡，流量监控初始即有实时数据
+        adapterList_->setCurrentRow(upRow >= 0 ? upRow : 0);
     } else {
         currentRow_ = -1;
         reloadDetail();
@@ -895,23 +898,45 @@ void NetManagerWidget::onMonitorTick()
 
     const qint64 now = QDateTime::currentMSecsSinceEpoch();
     OctetSnap& last = lastOctets_[cur->guid];
-    qint64 txBps = 0, rxBps = 0;
-    if (last.ms > 0) {
-        const double secs = qMax(1.0, (now - last.ms) / 1000.0);
-        txBps = qMax<qint64>(0, (it->bytesSent - last.sent) / static_cast<qint64>(secs));
-        rxBps = qMax<qint64>(0, (it->bytesRecv - last.recv) / static_cast<qint64>(secs));
-        totalSent_ += qMax<qint64>(0, it->bytesSent - last.sent);
-        totalRecv_ += qMax<qint64>(0, it->bytesRecv - last.recv);
-    }
-    last.sent = it->bytesSent;
-    last.recv = it->bytesRecv;
-    last.ms = now;
 
-    history_.push(txBps, rxBps);
-    txChart_->setSamples(history_.samples());
-    rxChart_->setSamples(history_.samples());
-    txRateLabel_->setText(treasure::formatRate(txBps));
-    rxRateLabel_->setText(treasure::formatRate(rxBps));
+    // 未连接 / 已禁用网卡：速率为 0、清空趋势曲线，状态标注「未连接」，并重置快照避免切回时差分跳变
+    if (!it->up) {
+        last.sent = it->bytesSent;
+        last.recv = it->bytesRecv;
+        last.ms = 0;
+        history_.reset();
+        txChart_->setSamples(history_.samples());
+        rxChart_->setSamples(history_.samples());
+        txRateLabel_->setText(treasure::formatRate(0));
+        rxRateLabel_->setText(treasure::formatRate(0));
+        if (trafficStateLabel_) {
+            trafficStateLabel_->setText(QStringLiteral("● 未连接"));
+            trafficStateLabel_->setStyleSheet(QStringLiteral("color: #7E90A2;"));
+        }
+    } else {
+        qint64 txBps = 0, rxBps = 0;
+        if (last.ms > 0) {
+            const double secs = qMax(1.0, (now - last.ms) / 1000.0);
+            txBps = qMax<qint64>(0, (it->bytesSent - last.sent) / static_cast<qint64>(secs));
+            rxBps = qMax<qint64>(0, (it->bytesRecv - last.recv) / static_cast<qint64>(secs));
+            totalSent_ += qMax<qint64>(0, it->bytesSent - last.sent);
+            totalRecv_ += qMax<qint64>(0, it->bytesRecv - last.recv);
+        }
+        last.sent = it->bytesSent;
+        last.recv = it->bytesRecv;
+        last.ms = now;
+
+        history_.push(txBps, rxBps);
+        txChart_->setSamples(history_.samples());
+        rxChart_->setSamples(history_.samples());
+        txRateLabel_->setText(treasure::formatRate(txBps));
+        rxRateLabel_->setText(treasure::formatRate(rxBps));
+        if (trafficStateLabel_) {
+            trafficStateLabel_->setText(QStringLiteral("● 实时监测"));
+            trafficStateLabel_->setStyleSheet(QStringLiteral("color: #40C882;"));
+        }
+    }
+
     txTotalLabel_->setText(QStringLiteral("累计 %1").arg(treasure::formatBytes(totalSent_)));
     rxTotalLabel_->setText(QStringLiteral("累计 %1").arg(treasure::formatBytes(totalRecv_)));
 

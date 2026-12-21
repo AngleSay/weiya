@@ -111,6 +111,7 @@ private:
     TrafficChart* txChart_ = nullptr;
     TrafficChart* rxChart_ = nullptr;
     QLabel* durationLabel_ = nullptr;
+    QLabel* trafficStateLabel_ = nullptr;
     QTimer* monitorTimer_ = nullptr;
 
     // IP 配置页
