@@ -490,7 +490,7 @@ QWidget* NetManagerWidget::buildIpPage()
     auto* content = new QWidget;
     auto* root = new QVBoxLayout(content);
     root->setContentsMargins(0, 0, 0, 0);
-    root->setSpacing(14);
+    root->setSpacing(10);
     outer->addWidget(scroll);
 
     // 详情卡
@@ -498,8 +498,8 @@ QWidget* NetManagerWidget::buildIpPage()
     detailCard->setAttribute(Qt::WA_StyledBackground, true);
     detailCard->setObjectName(QStringLiteral("card"));
     auto* detailL = new QVBoxLayout(detailCard);
-    detailL->setContentsMargins(16, 14, 16, 14);
-    detailL->setSpacing(12);
+    detailL->setContentsMargins(16, 12, 16, 12);
+    detailL->setSpacing(10);
 
     auto* head = new QHBoxLayout;
     nameLabel_ = new QLabel(detailCard);
@@ -535,10 +535,10 @@ QWidget* NetManagerWidget::buildIpPage()
 
     auto* grid = new QGridLayout;
     grid->setHorizontalSpacing(16);
-    grid->setVerticalSpacing(10);
+    grid->setVerticalSpacing(6);
     auto addCell = [&](int row, int col, const QString& key, const QString& text) {
         auto* box = new QVBoxLayout;
-        box->setSpacing(3);
+        box->setSpacing(2);
         auto* k = new QLabel(text, detailCard);
         k->setObjectName(QStringLiteral("secondary"));
         auto* v = new QLabel(detailCard);
@@ -568,8 +568,8 @@ QWidget* NetManagerWidget::buildIpPage()
         card->setAttribute(Qt::WA_StyledBackground, true);
         card->setObjectName(QStringLiteral("card"));
         auto* l = new QVBoxLayout(card);
-        l->setContentsMargins(16, 14, 16, 14);
-        l->setSpacing(12);
+        l->setContentsMargins(16, 12, 16, 12);
+        l->setSpacing(8);
 
         auto* title = new QLabel(QStringLiteral("IP 配置"), card);
         title->setObjectName(QStringLiteral("cardTitle"));
@@ -591,16 +591,16 @@ QWidget* NetManagerWidget::buildIpPage()
 
         auto* form = new QGridLayout;
         form->setHorizontalSpacing(12);
-        form->setVerticalSpacing(10);
+        form->setVerticalSpacing(8);
         // 标签与对应输入框组成一个竖排单元，标签紧贴自己的框上方，避免分行 grid 间距被挤压导致贴框
         auto makeField = [card](const QString& text, QLineEdit*& ptr) -> QWidget* {
             auto* w = new QWidget(card);
             auto* v = new QVBoxLayout(w);
             v->setContentsMargins(0, 0, 0, 0);
-            v->setSpacing(4);
+            v->setSpacing(3);
             auto* lab = new QLabel(text, w);
             ptr = new QLineEdit(w);
-            ptr->setFixedHeight(36);
+            ptr->setFixedHeight(34);
             v->addWidget(lab);
             v->addWidget(ptr);
             return w;
@@ -618,8 +618,10 @@ QWidget* NetManagerWidget::buildIpPage()
         auto* dnsOnlyRow = new QHBoxLayout;
         onlyDns1Edit_ = new QLineEdit(card);
         onlyDns1Edit_->setPlaceholderText(QStringLiteral("首选 DNS"));
+        onlyDns1Edit_->setFixedHeight(34);
         onlyDns2Edit_ = new QLineEdit(card);
         onlyDns2Edit_->setPlaceholderText(QStringLiteral("备用 DNS"));
+        onlyDns2Edit_->setFixedHeight(34);
         auto* applyDnsBtn = new QPushButton(QStringLiteral("应用 DNS"), card);
         connect(applyDnsBtn, &QPushButton::clicked, this, &NetManagerWidget::onApplyDnsOnly);
         dnsOnlyRow->addWidget(onlyDns1Edit_, 1);
@@ -630,8 +632,10 @@ QWidget* NetManagerWidget::buildIpPage()
         auto* btnRow = new QHBoxLayout;
         auto* applyBtn = new QPushButton(QStringLiteral("应用"), card);
         applyBtn->setObjectName(QStringLiteral("primary"));
+        applyBtn->setFixedHeight(32);
         connect(applyBtn, &QPushButton::clicked, this, &NetManagerWidget::onApply);
         auto* saveBtn = new QPushButton(QStringLiteral("保存"), card);
+        saveBtn->setFixedHeight(32);
         connect(saveBtn, &QPushButton::clicked, this, &NetManagerWidget::onSaveProfile);
         btnRow->addWidget(applyBtn);
         btnRow->addWidget(saveBtn);
