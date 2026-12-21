@@ -123,13 +123,18 @@ void NetManagerWidget::showEvent(QShowEvent* e)
 void NetManagerWidget::syncRowWidths()
 {
     if (!adapterList_) return;
-    const int w = adapterList_->viewport()->width();
-    if (w <= 0) return;
+    const int vw = adapterList_->viewport()->width();
+    if (vw <= 0) return;
     for (int i = 0; i < adapterList_->count(); ++i) {
         auto* it = adapterList_->item(i);
         const QSize hint = it->sizeHint();
+        auto* r = adapterList_->itemWidget(it);
+        if (!r) continue;
+        // 行相对视口可能残留左缩进，行宽需扣除该缩进，避免右缘溢出到滚动条区
+        const int w = vw - r->x();
         it->setSizeHint(QSize(w, hint.height()));
-        if (auto* r = adapterList_->itemWidget(it)) r->setMinimumWidth(w);
+        r->setMinimumWidth(w);
+        r->setMaximumWidth(w);
     }
 }
 
@@ -195,6 +200,10 @@ QWidget* NetManagerWidget::buildLeftPanel()
     adapterList_->setFrameShape(QFrame::NoFrame);
     adapterList_->setSpacing(6);
     adapterList_->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+    // 常驻垂直滚动条：避免内容超出后滚动条才出现、视口宽度二次收缩导致右侧按钮被压到滚动条下
+    adapterList_->setVerticalScrollBarPolicy(Qt::ScrollBarAlwaysOn);
+    // 本列表行使用 itemWidget 自绘卡片，覆盖全局 item 的左右 padding，避免行宽被两侧内边距挤压、右侧溢出到滚动条下
+    adapterList_->setStyleSheet(QStringLiteral("QListWidget::item { padding: 0; }"));
     connect(adapterList_, &QListWidget::currentRowChanged, this, &NetManagerWidget::selectAdapter);
     adapterList_->viewport()->installEventFilter(this);
     listLayout->addWidget(adapterList_, 1);
@@ -295,17 +304,17 @@ void NetManagerWidget::refreshAdapters()
     int shown = 0;
     int selectRow = -1;
     int upRow = -1;
-    // 视口可用宽度估算：卡片内边距 14*2、行内边距 6*2、星标 20、间距 6*2、按钮 52
+    // 视口可用宽度估算：卡片内边距 14*2、行内边距左6右12、星标 20、间距 6*2、按钮 52；滚动条常驻，视口宽已扣除滚动条
     const int vpW = adapterList_->viewport()->width() > 120 ? adapterList_->viewport()->width() : 250;
-    const int nameAvail = vpW - 28 - 12 - 20 - 12 - 52;
-    const int descAvail = vpW - 28 - 12 - 26;
+    const int nameAvail = vpW - 28 - 18 - 20 - 12 - 52;
+    const int descAvail = vpW - 28 - 18 - 26;
     for (const treasure::AdapterInfo& a : filtered) {
         auto* item = new QListWidgetItem(adapterList_);
         auto* row = new QWidget;
         row->setMinimumWidth(vpW);
         row->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Preferred);
         auto* rowL = new QHBoxLayout(row);
-        rowL->setContentsMargins(6, 8, 6, 8);
+        rowL->setContentsMargins(6, 8, 12, 8);
         rowL->setSpacing(6);
         row->setMinimumHeight(58);
 
@@ -390,6 +399,7 @@ void NetManagerWidget::refreshAdapters()
         ++shown;
     }
     adapterList_->blockSignals(false);
+    syncRowWidths();
     countLabel_->setText(QStringLiteral("共 %1 张网卡").arg(shown));
 
     if (selectRow >= 0) {
