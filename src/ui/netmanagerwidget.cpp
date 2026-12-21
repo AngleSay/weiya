@@ -295,19 +295,23 @@ void NetManagerWidget::refreshAdapters()
     int shown = 0;
     int selectRow = -1;
     int upRow = -1;
-    // 视口可用宽度估算：卡片内边距 14*2、行内边距 6*2、星标 20、间距 6*2、按钮 44
+    // 视口可用宽度估算：卡片内边距 14*2、行内边距 6*2、星标 20、间距 6*2、按钮 52
     const int vpW = adapterList_->viewport()->width() > 120 ? adapterList_->viewport()->width() : 250;
-    const int nameAvail = vpW - 28 - 12 - 20 - 12 - 44;
+    const int nameAvail = vpW - 28 - 12 - 20 - 12 - 52;
     const int descAvail = vpW - 28 - 12 - 26;
     for (const treasure::AdapterInfo& a : filtered) {
         auto* item = new QListWidgetItem(adapterList_);
         auto* row = new QWidget;
         row->setMinimumWidth(vpW);
         row->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Preferred);
-        auto* rowL = new QVBoxLayout(row);
+        auto* rowL = new QHBoxLayout(row);
         rowL->setContentsMargins(6, 8, 6, 8);
-        rowL->setSpacing(3);
+        rowL->setSpacing(6);
         row->setMinimumHeight(58);
+
+        auto* leftCol = new QVBoxLayout;
+        leftCol->setContentsMargins(0, 0, 0, 0);
+        leftCol->setSpacing(3);
 
         auto* top = new QHBoxLayout;
         top->setSpacing(6);
@@ -319,7 +323,8 @@ void NetManagerWidget::refreshAdapters()
         starBtn->setCursor(Qt::PointingHandCursor);
         starBtn->setStyleSheet(QStringLiteral(
             "QPushButton { border: none; background: transparent; font-size: 13px; padding: 0; "
-            "min-width: 20px; max-width: 20px; width: 20px; color: %1; }"
+            "min-width: 20px; max-width: 20px; width: 20px; min-height:20px; max-height:20px; height:20px; "
+            "color: %1; }"
             "QPushButton:hover { color: %1; }")
             .arg(starred ? QStringLiteral("#E8A33D") : QStringLiteral("#7E90A2")));
         connect(starBtn, &QPushButton::clicked, this, [this, guid = a.guid] { toggleStar(guid); });
@@ -332,24 +337,7 @@ void NetManagerWidget::refreshAdapters()
         name->installEventFilter(this);
         elideLabel(name, a.name, nameAvail);
         top->addWidget(name, 1);
-
-        auto* toggleBtn = new QPushButton(a.up ? QStringLiteral("禁用") : QStringLiteral("启用"), row);
-        toggleBtn->setFixedSize(44, 22);
-        toggleBtn->setCursor(Qt::PointingHandCursor);
-        toggleBtn->setStyleSheet(a.up
-            ? QStringLiteral(
-                "QPushButton { color:#E5484D; background:rgba(229,72,77,.14); font-size:12px; "
-                "min-width:44px; max-width:44px; width:44px; "
-                "border:1px solid rgba(229,72,77,.40); border-radius:5px; padding:0 6px; }"
-                "QPushButton:hover { background:rgba(229,72,77,.24); }")
-            : QStringLiteral(
-                "QPushButton { color:#40C882; background:rgba(64,200,130,.14); font-size:12px; "
-                "min-width:44px; max-width:44px; width:44px; "
-                "border:1px solid rgba(64,200,130,.40); border-radius:5px; padding:0 6px; }"
-                "QPushButton:hover { background:rgba(64,200,130,.24); }"));
-        connect(toggleBtn, &QPushButton::clicked, this, [this, a] { toggleEnabled(a); });
-        top->addWidget(toggleBtn, 0, Qt::AlignTop);
-        rowL->addLayout(top);
+        leftCol->addLayout(top);
 
         auto* desc = new QLabel(row);
         desc->setObjectName(QStringLiteral("secondary"));
@@ -359,7 +347,25 @@ void NetManagerWidget::refreshAdapters()
         desc->setToolTip(a.description);
         desc->installEventFilter(this);
         elideLabel(desc, a.description, descAvail);
-        rowL->addWidget(desc);
+        leftCol->addWidget(desc);
+        rowL->addLayout(leftCol, 1);
+
+        auto* toggleBtn = new QPushButton(a.up ? QStringLiteral("禁用") : QStringLiteral("启用"), row);
+        toggleBtn->setFixedSize(52, 24);
+        toggleBtn->setCursor(Qt::PointingHandCursor);
+        toggleBtn->setStyleSheet(a.up
+            ? QStringLiteral(
+                "QPushButton { color:#E5484D; background:rgba(229,72,77,.14); font-size:12px; "
+                "min-width:52px; max-width:52px; width:52px; min-height:24px; max-height:24px; height:24px; "
+                "border:1px solid rgba(229,72,77,.40); border-radius:5px; padding:0; }"
+                "QPushButton:hover { background:rgba(229,72,77,.24); }")
+            : QStringLiteral(
+                "QPushButton { color:#40C882; background:rgba(64,200,130,.14); font-size:12px; "
+                "min-width:52px; max-width:52px; width:52px; min-height:24px; max-height:24px; height:24px; "
+                "border:1px solid rgba(64,200,130,.40); border-radius:5px; padding:0; }"
+                "QPushButton:hover { background:rgba(64,200,130,.24); }"));
+        connect(toggleBtn, &QPushButton::clicked, this, [this, a] { toggleEnabled(a); });
+        rowL->addWidget(toggleBtn, 0, Qt::AlignVCenter);
 
         row->setMaximumWidth(vpW);
         item->setData(Qt::UserRole, a.guid);
