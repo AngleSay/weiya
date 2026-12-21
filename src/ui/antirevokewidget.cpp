@@ -126,6 +126,7 @@ QStringList AntiRevokeWidget::selectedCategoryList(const AppRow* row) const
 {
     QStringList cats;
     for (const QCheckBox* c : row->categoryChecks) {
+        if (!c->isEnabled()) continue;   // 已安装且禁用的分类不参与重复打补丁
         if (c->isChecked()) cats << c->text();
     }
     return cats;
@@ -263,6 +264,8 @@ void AntiRevokeWidget::onEvalFinished()
         QStringList cats;
         bool anyPending = false;
         QStringList installedCats;
+        QStringList unmatchedCats;
+        bool aboveRange = false;
         for (const treasure::FileEval& fe : ev.files) {
             using treasure::PatchStatus;
             if (fe.status == PatchStatus::NotInstalled) {
@@ -280,6 +283,9 @@ void AntiRevokeWidget::onEvalFinished()
             }
             for (const QString& c : fe.installedCategories)
                 if (!installedCats.contains(c)) installedCats << c;
+            for (const QString& c : fe.unmatchedCategories)
+                if (!unmatchedCats.contains(c)) unmatchedCats << c;
+            aboveRange = aboveRange || fe.aboveSupportedRange;
         }
         if (anyPending) {
             worst = treasure::PatchStatus::NotInstalled;
@@ -287,10 +293,18 @@ void AntiRevokeWidget::onEvalFinished()
             worst = treasure::PatchStatus::Installed;
         }
 
-        row->status->setText(QStringLiteral("%1%2")
-            .arg(statusText(worst),
-                 worst == treasure::PatchStatus::Installed && !installedCats.isEmpty()
-                     ? QStringLiteral("（%1）").arg(installedCats.join("、")) : QString()));
+        QString statusSuffix;
+        if (worst == treasure::PatchStatus::Installed && !installedCats.isEmpty()) {
+            statusSuffix = QStringLiteral("（%1 已安装）").arg(installedCats.join("、"));
+        } else if (worst == treasure::PatchStatus::NotInstalled) {
+            if (!installedCats.isEmpty())
+                statusSuffix += QStringLiteral("（%1 已安装）").arg(installedCats.join("、"));
+            if (aboveRange)
+                statusSuffix += QStringLiteral("（版本未在官方实测清单）");
+            if (!unmatchedCats.isEmpty())
+                statusSuffix += QStringLiteral("（%1 暂不匹配）").arg(unmatchedCats.join("、"));
+        }
+        row->status->setText(statusText(worst) + statusSuffix);
         row->status->setStyleSheet(QString("color: %1; font-weight: 600;").arg(statusColor(worst)));
 
         for (QCheckBox* c : row->categoryChecks) {
@@ -301,14 +315,20 @@ void AntiRevokeWidget::onEvalFinished()
         if (auto* cardLayout = qobject_cast<QVBoxLayout*>(row->card->layout())) {
             if (auto* catRow = qobject_cast<QHBoxLayout*>(cardLayout->itemAt(2)->layout())) {
                 while (QLayoutItem* ci = catRow->takeAt(0)) { delete ci; }
-                if (cats.isEmpty()) {
+                // 候选 = 可装分类 + 已装分类；失配分类不列出
+                QStringList candidates = cats;
+                for (const QString& c : installedCats)
+                    if (!candidates.contains(c)) candidates << c;
+                if (candidates.isEmpty()) {
                     auto* l = new QLabel("无可选功能", row->card);
                     l->setObjectName("secondary");
                     catRow->addWidget(l);
                 } else {
-                    for (const QString& c : cats) {
+                    for (const QString& c : candidates) {
                         auto* chk = new QCheckBox(c, row->card);
-                        chk->setChecked(c == QStringLiteral("防撤回") || cats.size() == 1);
+                        const bool already = installedCats.contains(c);
+                        chk->setChecked(already || c == QStringLiteral("防撤回") || cats.size() == 1);
+                        if (already) chk->setEnabled(false);   // 已安装：勾选并禁用，避免重复打补丁
                         row->categoryChecks << chk;
                         catRow->addWidget(chk);
                     }

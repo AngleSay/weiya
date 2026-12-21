@@ -776,9 +776,18 @@ AppEval evaluateApp(const AppPatchInfo& app, const QString& installPath,
             continue;
         }
 
-        // 2) 版本范围特征补丁
+        // 2) 版本范围特征补丁（按分类独立评估：某一分类特征失配不连累其他分类）
         const QList<CommonModifyInfo> commonList = app.commonInfos.value(t.name);
         bool inAnyRange = false;
+
+        // 目录内所有有界区间的最大上沿，用于判断当前版本是否超出官方实测范围
+        QString maxBoundedEnd;
+        for (const CommonModifyInfo& ci : commonList) {
+            if (ci.endVersion.isEmpty()) continue;
+            if (maxBoundedEnd.isEmpty() || compareVersion(ci.endVersion, maxBoundedEnd) > 0)
+                maxBoundedEnd = ci.endVersion;
+        }
+
         for (const CommonModifyInfo& ci : commonList) {
             const bool lowerOk = ci.startVersion.isEmpty()
                 || (!fe.version.isEmpty() && compareVersion(fe.version, ci.startVersion) > 0);
@@ -787,20 +796,41 @@ AppEval evaluateApp(const AppPatchInfo& app, const QString& installPath,
             if (!lowerOk || !upperOk) continue;
             inAnyRange = true;
 
-            fe.availableCategories = filterCategories(ci.patterns, wantCategories);
-            const FindResult fr = findChanges(fe.filePath, ci.patterns, wantCategories);
-            fe.matchCount   = fr.matchCount;
-            fe.pendingCount = fr.changes.size();
-            fe.installedCategories = fr.installedCategories;
-            if (fr.error == FindError::None) {
+            const QStringList allCats = filterCategories(ci.patterns, wantCategories);
+            qint64 totalMatch = 0;
+            qint64 pending = 0;
+            bool partially = false;
+            for (const QString& cat : allCats) {
+                const FindResult fr = findChanges(fe.filePath, ci.patterns, QStringList{cat});
+                totalMatch += fr.matchCount;
+                pending    += fr.changes.size();
+                if (fr.error == FindError::None) {
+                    fe.availableCategories << cat;
+                } else if (fr.error == FindError::AlreadyInstalled) {
+                    fe.installedCategories << cat;
+                } else if (fr.error == FindError::PartiallyInstalled) {
+                    fe.installedCategories << cat;
+                    partially = true;
+                } else {
+                    fe.unmatchedCategories << cat;
+                }
+            }
+            fe.matchCount   = totalMatch;
+            fe.pendingCount = pending;
+
+            if (!fe.availableCategories.isEmpty()) {
                 fe.status = PatchStatus::NotInstalled;
-            } else if (fr.error == FindError::AlreadyInstalled) {
-                fe.status = PatchStatus::Installed;
-            } else if (fr.error == FindError::PartiallyInstalled) {
-                fe.status = PatchStatus::PartiallyInstalled;
+            } else if (!fe.installedCategories.isEmpty()) {
+                fe.status = partially ? PatchStatus::PartiallyInstalled : PatchStatus::Installed;
             } else {
                 fe.status = PatchStatus::OutOfRange;
             }
+
+            // 落入开口规则且版本高于所有有界区间上沿：未在官方实测清单，但特征仍可能命中
+            fe.aboveSupportedRange = ci.endVersion.isEmpty()
+                && !maxBoundedEnd.isEmpty() && !fe.version.isEmpty()
+                && compareVersion(fe.version, maxBoundedEnd) > 0;
+
             fe.matchedRange = ci.startVersion + QStringLiteral(" ~ ")
                 + (ci.endVersion.isEmpty() ? QStringLiteral("最新") : ci.endVersion);
             break;

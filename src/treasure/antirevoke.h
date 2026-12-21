@@ -147,8 +147,10 @@ struct FileEval {
     QString sha1;
     PatchStatus status = PatchStatus::Unsupported;
     QString matchedRange;          // 命中的版本范围（如 4.1.9.0 ~ 4.1.12.0）
-    QStringList availableCategories;
-    QStringList installedCategories;
+    QStringList availableCategories;   // 特征命中、待安装的分类
+    QStringList installedCategories;   // 已替换完成的分类
+    QStringList unmatchedCategories;   // 特征未命中（版本过新 / 函数已变）的分类
+    bool    aboveSupportedRange = false; // 版本高于目录官方实测上限，但仍有特征命中
     qint64 matchCount = 0;         // 特征匹配总数
     qint64 pendingCount = 0;       // 待写入变更数
 };
