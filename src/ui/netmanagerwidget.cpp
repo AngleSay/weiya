@@ -295,17 +295,17 @@ void NetManagerWidget::refreshAdapters()
     int shown = 0;
     int selectRow = -1;
     int upRow = -1;
-    // 视口可用宽度估算：卡片内边距 14*2、行内边距 10*2、星标 20、间距 6*2、按钮 44
+    // 视口可用宽度估算：卡片内边距 14*2、行内边距 6*2、星标 20、间距 6*2、按钮 44
     const int vpW = adapterList_->viewport()->width() > 120 ? adapterList_->viewport()->width() : 250;
-    const int nameAvail = vpW - 28 - 20 - 20 - 12 - 44;
-    const int descAvail = vpW - 28 - 20 - 26;
+    const int nameAvail = vpW - 28 - 12 - 20 - 12 - 44;
+    const int descAvail = vpW - 28 - 12 - 26;
     for (const treasure::AdapterInfo& a : filtered) {
         auto* item = new QListWidgetItem(adapterList_);
         auto* row = new QWidget;
         row->setMinimumWidth(vpW);
         row->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Preferred);
         auto* rowL = new QVBoxLayout(row);
-        rowL->setContentsMargins(10, 8, 10, 8);
+        rowL->setContentsMargins(6, 8, 6, 8);
         rowL->setSpacing(3);
         row->setMinimumHeight(58);
 
@@ -545,9 +545,10 @@ QWidget* NetManagerWidget::buildIpPage()
         radioRow->addStretch();
         l->addLayout(radioRow);
         connect(dhcpRadio_, &QRadioButton::toggled, this, [this](bool on) {
-            ipEdit_->setEnabled(!on); maskEdit_->setEnabled(!on);
-            gwEdit_->setEnabled(!on); dns1Edit_->setEnabled(!on);
-            dns2Edit_->setEnabled(!on);
+            // DHCP 下框内为系统下发的只读值，用只读态保留正常文字色，避免禁用调色板把文字压得过淡
+            ipEdit_->setReadOnly(on); maskEdit_->setReadOnly(on);
+            gwEdit_->setReadOnly(on); dns1Edit_->setReadOnly(on);
+            dns2Edit_->setReadOnly(on);
         });
 
         auto* form = new QGridLayout;
@@ -684,9 +685,11 @@ void NetManagerWidget::reloadFormFromAdapter()
     dns2Edit_->setText(a->dns4.size() > 1 ? a->dns4.at(1) : QString());
     onlyDns1Edit_->setText(dns1Edit_->text());
     onlyDns2Edit_->setText(dns2Edit_->text());
-    ipEdit_->setEnabled(!a->dhcp4);
-    maskEdit_->setEnabled(!a->dhcp4);
-    gwEdit_->setEnabled(!a->dhcp4);
+    ipEdit_->setReadOnly(a->dhcp4);
+    maskEdit_->setReadOnly(a->dhcp4);
+    gwEdit_->setReadOnly(a->dhcp4);
+    dns1Edit_->setReadOnly(a->dhcp4);
+    dns2Edit_->setReadOnly(a->dhcp4);
 }
 
 QString NetManagerWidget::currentTarget() const
