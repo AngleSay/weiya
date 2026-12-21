@@ -10,7 +10,7 @@ namespace dc {
 const QList<ThemePreset>& themePresets()
 {
     static const QList<ThemePreset> presets = {
-        {"blue",   "腾讯蓝", "#1296DB", "#1557A8"},
+        {"blue",   "晴空蓝", "#1296DB", "#1557A8"},
         {"green",  "墨绿",   "#2E7D5B", "#1B5E43"},
         {"violet", "紫金",   "#7A5CFF", "#5138C4"},
         {"slate",  "石墨青", "#37474F", "#263238"}
