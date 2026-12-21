@@ -21,6 +21,7 @@
 #include <QLineEdit>
 #include <QListWidget>
 #include <QListWidgetItem>
+#include <QScrollArea>
 #include <QMessageBox>
 #include <QPlainTextEdit>
 #include <QPushButton>
@@ -479,9 +480,18 @@ const treasure::AdapterInfo* NetManagerWidget::currentAdapter() const
 QWidget* NetManagerWidget::buildIpPage()
 {
     auto* page = new QWidget(this);
-    auto* root = new QVBoxLayout(page);
+    auto* outer = new QVBoxLayout(page);
+    outer->setContentsMargins(0, 0, 0, 0);
+    // IP 页内容纵向偏高，放入垂直滚动区，控件按自然高度排布，避免输入框被卡片内部布局压缩裁切
+    auto* scroll = new QScrollArea(page);
+    scroll->setWidgetResizable(true);
+    scroll->setFrameShape(QFrame::NoFrame);
+    scroll->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+    auto* content = new QWidget;
+    auto* root = new QVBoxLayout(content);
     root->setContentsMargins(0, 0, 0, 0);
     root->setSpacing(14);
+    outer->addWidget(scroll);
 
     // 详情卡
     auto* detailCard = new QFrame(page);
@@ -581,15 +591,16 @@ QWidget* NetManagerWidget::buildIpPage()
 
         auto* form = new QGridLayout;
         form->setHorizontalSpacing(12);
-        form->setVerticalSpacing(14);
+        form->setVerticalSpacing(10);
         // 标签与对应输入框组成一个竖排单元，标签紧贴自己的框上方，避免分行 grid 间距被挤压导致贴框
         auto makeField = [card](const QString& text, QLineEdit*& ptr) -> QWidget* {
             auto* w = new QWidget(card);
             auto* v = new QVBoxLayout(w);
             v->setContentsMargins(0, 0, 0, 0);
-            v->setSpacing(6);
+            v->setSpacing(4);
             auto* lab = new QLabel(text, w);
             ptr = new QLineEdit(w);
+            ptr->setFixedHeight(36);
             v->addWidget(lab);
             v->addWidget(ptr);
             return w;
@@ -652,6 +663,7 @@ QWidget* NetManagerWidget::buildIpPage()
     bottom->addWidget(profileCard, 0);
 
     root->addLayout(bottom, 1);
+    scroll->setWidget(content);
     return page;
 }
 
