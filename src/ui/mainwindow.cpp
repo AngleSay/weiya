@@ -221,7 +221,7 @@ void MainWindow::buildUi()
     sideLayout->addWidget(nav_, 1);
 
     // 底部脚注：填充侧栏下方留白，标注版本
-    auto* sideFooter = new QLabel("v0.2.0 · 绿色版", sideWidget);
+    auto* sideFooter = new QLabel("v0.3.0 · 绿色版", sideWidget);
     sideFooter->setObjectName("sideFooter");
     sideLayout->addWidget(sideFooter);
 
@@ -1733,7 +1733,7 @@ void MainWindow::onCheckUpdate()
             }
         });
     }
-    checker_->check(QStringLiteral("2.4.0"));
+    checker_->check(QStringLiteral("0.3.0"));
 }
 
 void MainWindow::closeEvent(QCloseEvent* ev)
