@@ -550,21 +550,23 @@ QWidget* NetManagerWidget::buildIpPage()
         auto* form = new QGridLayout;
         form->setHorizontalSpacing(12);
         form->setVerticalSpacing(14);
-        auto* ipL = new QLabel(QStringLiteral("IP 地址"), card);
-        ipEdit_ = new QLineEdit(card);
-        auto* maskL = new QLabel(QStringLiteral("子网掩码"), card);
-        maskEdit_ = new QLineEdit(card);
-        auto* gwL = new QLabel(QStringLiteral("默认网关（可选）"), card);
-        gwEdit_ = new QLineEdit(card);
-        auto* dns1L = new QLabel(QStringLiteral("首选 DNS（可选）"), card);
-        dns1Edit_ = new QLineEdit(card);
-        auto* dns2L = new QLabel(QStringLiteral("备用 DNS（可选）"), card);
-        dns2Edit_ = new QLineEdit(card);
-        form->addWidget(ipL, 0, 0); form->addWidget(ipEdit_, 1, 0);
-        form->addWidget(maskL, 0, 1); form->addWidget(maskEdit_, 1, 1);
-        form->addWidget(gwL, 2, 0); form->addWidget(gwEdit_, 3, 0);
-        form->addWidget(dns1L, 2, 1); form->addWidget(dns1Edit_, 3, 1);
-        form->addWidget(dns2L, 4, 0); form->addWidget(dns2Edit_, 5, 0);
+        // 标签与对应输入框组成一个竖排单元，标签紧贴自己的框上方，避免分行 grid 间距被挤压导致贴框
+        auto makeField = [card](const QString& text, QLineEdit*& ptr) -> QWidget* {
+            auto* w = new QWidget(card);
+            auto* v = new QVBoxLayout(w);
+            v->setContentsMargins(0, 0, 0, 0);
+            v->setSpacing(6);
+            auto* lab = new QLabel(text, w);
+            ptr = new QLineEdit(w);
+            v->addWidget(lab);
+            v->addWidget(ptr);
+            return w;
+        };
+        form->addWidget(makeField(QStringLiteral("IP 地址"), ipEdit_), 0, 0);
+        form->addWidget(makeField(QStringLiteral("子网掩码"), maskEdit_), 0, 1);
+        form->addWidget(makeField(QStringLiteral("默认网关（可选）"), gwEdit_), 1, 0);
+        form->addWidget(makeField(QStringLiteral("首选 DNS（可选）"), dns1Edit_), 1, 1);
+        form->addWidget(makeField(QStringLiteral("备用 DNS（可选）"), dns2Edit_), 2, 0);
         l->addLayout(form);
 
         auto* sep = new QLabel(QStringLiteral("仅修改 DNS"), card);
