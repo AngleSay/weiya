@@ -179,30 +179,25 @@ void AppearancePanel::buildUi()
     previewWindow_ = new QFrame(previewCard);
     previewWindow_->setObjectName("previewWindow");
     previewWindow_->setMinimumHeight(280);
-    previewWindow_->setStyleSheet(
-        "QFrame#previewWindow { background: #171F29; border: 1px solid rgba(255,255,255,0.08);"
-        " border-radius: 14px; }");
     auto* winLayout = new QVBoxLayout(previewWindow_);
     winLayout->setContentsMargins(0, 0, 0, 0);
     winLayout->setSpacing(0);
 
-    auto* winTitle = new QFrame(previewWindow_);
-    winTitle->setFixedHeight(34);
-    winTitle->setStyleSheet("background: transparent; border: none; border-bottom: 1px solid rgba(255,255,255,0.08);");
-    auto* winTitleLayout = new QHBoxLayout(winTitle);
+    previewTitle_ = new QFrame(previewWindow_);
+    previewTitle_->setFixedHeight(34);
+    auto* winTitleLayout = new QHBoxLayout(previewTitle_);
     winTitleLayout->setContentsMargins(14, 0, 14, 0);
     winTitleLayout->setSpacing(6);
     for (const char* dotColor : {"#F2555A", "#FFA726", "#26A69A"}) {
-        auto* dot = new QFrame(winTitle);
+        auto* dot = new QFrame(previewTitle_);
         dot->setFixedSize(10, 10);
         dot->setStyleSheet(QString("background: %1; border-radius: 5px; border: none;").arg(dotColor));
         winTitleLayout->addWidget(dot);
     }
-    auto* winBrand = new QLabel("WeiYa", winTitle);
-    winBrand->setStyleSheet("background: transparent; color: #F2F6FA; font-size: 12px; font-weight: 700;");
-    winTitleLayout->addWidget(winBrand);
+    previewBrand_ = new QLabel("WeiYa", previewTitle_);
+    winTitleLayout->addWidget(previewBrand_);
     winTitleLayout->addStretch(1);
-    winLayout->addWidget(winTitle);
+    winLayout->addWidget(previewTitle_);
 
     auto* winBody = new QFrame(previewWindow_);
     winBody->setStyleSheet("background: transparent; border: none;");
@@ -220,9 +215,8 @@ void AppearancePanel::buildUi()
     for (int i = 0; i < 3; ++i) {
         auto* item = new QFrame(previewSide_);
         item->setFixedHeight(22);
-        item->setStyleSheet(QString(
-            "background: %1; border: none; border-radius: 6px;")
-            .arg(i == 0 ? "rgba(255, 255, 255, 0.18)" : "rgba(255, 255, 255, 0.08)"));
+        item->setProperty("active", i == 0);
+        skeletonBars_ << item;
         sideLayout->addWidget(item);
     }
     sideLayout->addStretch(1);
@@ -236,13 +230,13 @@ void AppearancePanel::buildUi()
     for (int i = 0; i < 3; ++i) {
         auto* bar = new QFrame(previewContent_);
         bar->setFixedHeight(14);
-        bar->setStyleSheet("background: rgba(255, 255, 255, 0.10); border: none; border-radius: 7px;");
+        skeletonBars_ << bar;
         contentLayout->addWidget(bar);
     }
     auto* bar2 = new QFrame(previewContent_);
     bar2->setFixedHeight(14);
     bar2->setFixedWidth(160);
-    bar2->setStyleSheet("background: rgba(255, 255, 255, 0.10); border: none; border-radius: 7px;");
+    skeletonBars_ << bar2;
     contentLayout->addWidget(bar2);
     contentLayout->addStretch(1);
     winBodyLayout->addWidget(previewContent_, 1);
@@ -315,6 +309,32 @@ void AppearancePanel::syncControls()
 void AppearancePanel::applyPreviewTheme()
 {
     const ThemePreset& p = cfg_.currentPreset();
+    const bool light = cfg_.isLight();
+
+    // 预览窗明暗跟随当前模式：浅色用白 / 浅灰板色与深色半透明骨架，深色维持深板色与白色半透明骨架
+    const QString winBg     = light ? QStringLiteral("#FFFFFF") : QStringLiteral("#171F29");
+    const QString winBorder = light ? QStringLiteral("rgba(15,30,45,0.10)")
+                                    : QStringLiteral("rgba(255,255,255,0.08)");
+    previewWindow_->setStyleSheet(QString(
+        "QFrame#previewWindow { background: %1; border: 1px solid %2; border-radius: 14px; }")
+        .arg(winBg, winBorder));
+
+    const QString lineColor = light ? QStringLiteral("rgba(15,30,45,0.10)")
+                                    : QStringLiteral("rgba(255,255,255,0.08)");
+    previewTitle_->setStyleSheet(QString(
+        "background: transparent; border: none; border-bottom: 1px solid %1;").arg(lineColor));
+    previewBrand_->setStyleSheet(QString(
+        "background: transparent; color: %1; font-size: 12px; font-weight: 700;")
+        .arg(light ? QStringLiteral("#1C2E3F") : QStringLiteral("#F2F6FA")));
+
+    const QString skNormal = light ? QStringLiteral("rgba(15,30,45,0.10)")
+                                   : QStringLiteral("rgba(255,255,255,0.10)");
+    const QString skActive = light ? QStringLiteral("rgba(15,30,45,0.18)")
+                                    : QStringLiteral("rgba(255,255,255,0.18)");
+    for (QFrame* bar : skeletonBars_) {
+        const QString bg = bar->property("active").toBool() ? skActive : skNormal;
+        bar->setStyleSheet(QString("background: %1; border: none; border-radius: 7px;").arg(bg));
+    }
 
     previewSide_->setStyleSheet(QString(
         "background-color: qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 %1, stop:1 %2);"

@@ -50,6 +50,9 @@ private:
     QFrame* previewWindow_ = nullptr;
     QFrame* previewSide_ = nullptr;
     QFrame* previewContent_ = nullptr;
+    QFrame* previewTitle_ = nullptr;
+    QLabel* previewBrand_ = nullptr;
+    QList<QFrame*> skeletonBars_;       // 侧栏导航项 + 内容骨架条
     QPushButton* btnApply_ = nullptr;
     QPushButton* btnReset_ = nullptr;
 };
