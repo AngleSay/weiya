@@ -319,13 +319,18 @@ void NetManagerWidget::refreshAdapters()
 
         const bool starred = starred_.contains(a.guid);
         auto* starBtn = new QPushButton(starred ? QStringLiteral("★") : QStringLiteral("☆"), row);
+        starBtn->setObjectName(QStringLiteral("netStar"));
         starBtn->setFixedSize(20, 20);
+        starBtn->setMinimumWidth(20);
+        starBtn->setMaximumWidth(20);
+        starBtn->setMinimumHeight(20);
+        starBtn->setMaximumHeight(20);
         starBtn->setCursor(Qt::PointingHandCursor);
         starBtn->setStyleSheet(QStringLiteral(
-            "QPushButton { border: none; background: transparent; font-size: 13px; padding: 0; "
+            "QPushButton#netStar { border: none; background: transparent; font-size: 13px; padding: 0; "
             "min-width: 20px; max-width: 20px; width: 20px; min-height:20px; max-height:20px; height:20px; "
             "color: %1; }"
-            "QPushButton:hover { color: %1; }")
+            "QPushButton#netStar:hover { color: %1; }")
             .arg(starred ? QStringLiteral("#E8A33D") : QStringLiteral("#7E90A2")));
         connect(starBtn, &QPushButton::clicked, this, [this, guid = a.guid] { toggleStar(guid); });
         top->addWidget(starBtn, 0, Qt::AlignTop);
@@ -351,19 +356,26 @@ void NetManagerWidget::refreshAdapters()
         rowL->addLayout(leftCol, 1);
 
         auto* toggleBtn = new QPushButton(a.up ? QStringLiteral("禁用") : QStringLiteral("启用"), row);
+        toggleBtn->setObjectName(QStringLiteral("netToggle"));
         toggleBtn->setFixedSize(52, 24);
+        // 代码层硬约束双保险，避免全局 QDialog QPushButton 的 min-width/padding 把按钮撑宽撑高
+        toggleBtn->setMinimumWidth(52);
+        toggleBtn->setMaximumWidth(52);
+        toggleBtn->setMinimumHeight(24);
+        toggleBtn->setMaximumHeight(24);
         toggleBtn->setCursor(Qt::PointingHandCursor);
+        // objectName 选择器特异性高于全局 QDialog QPushButton，确保局部 52x24 与 padding:0 生效
         toggleBtn->setStyleSheet(a.up
             ? QStringLiteral(
-                "QPushButton { color:#E5484D; background:rgba(229,72,77,.14); font-size:12px; "
+                "QPushButton#netToggle { color:#E5484D; background:rgba(229,72,77,.14); font-size:12px; "
                 "min-width:52px; max-width:52px; width:52px; min-height:24px; max-height:24px; height:24px; "
                 "border:1px solid rgba(229,72,77,.40); border-radius:5px; padding:0; }"
-                "QPushButton:hover { background:rgba(229,72,77,.24); }")
+                "QPushButton#netToggle:hover { background:rgba(229,72,77,.24); }")
             : QStringLiteral(
-                "QPushButton { color:#40C882; background:rgba(64,200,130,.14); font-size:12px; "
+                "QPushButton#netToggle { color:#40C882; background:rgba(64,200,130,.14); font-size:12px; "
                 "min-width:52px; max-width:52px; width:52px; min-height:24px; max-height:24px; height:24px; "
                 "border:1px solid rgba(64,200,130,.40); border-radius:5px; padding:0; }"
-                "QPushButton:hover { background:rgba(64,200,130,.24); }"));
+                "QPushButton#netToggle:hover { background:rgba(64,200,130,.24); }"));
         connect(toggleBtn, &QPushButton::clicked, this, [this, a] { toggleEnabled(a); });
         rowL->addWidget(toggleBtn, 0, Qt::AlignVCenter);
 
