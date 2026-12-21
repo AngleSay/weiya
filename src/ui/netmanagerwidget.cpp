@@ -8,6 +8,7 @@
 #include <QAbstractItemView>
 #include <QCheckBox>
 #include <QComboBox>
+#include <QEvent>
 #include <QDateTime>
 #include <QFutureWatcher>
 #include <QtConcurrent>
@@ -85,6 +86,53 @@ NetManagerWidget::NetManagerWidget(QWidget* parent) : QWidget(parent)
     reloadProfiles();
 }
 
+void NetManagerWidget::elideLabel(QLabel* l, const QString& full, int avail)
+{
+    l->setProperty("fullText", full);
+    l->setProperty("avail", avail);
+    l->setText(full);
+    if (avail > 20) {
+        l->setText(l->fontMetrics().elidedText(full, Qt::ElideRight, avail));
+    }
+}
+
+bool NetManagerWidget::eventFilter(QObject* o, QEvent* e)
+{
+    if (e->type() == QEvent::Resize) {
+        if (o == adapterList_->viewport()) {
+            syncRowWidths();
+        } else if (auto* l = qobject_cast<QLabel*>(o)) {
+            const QString full = l->property("fullText").toString();
+            if (!full.isEmpty() && l->width() > 20) {
+                l->setText(l->fontMetrics().elidedText(full, Qt::ElideRight, l->width()));
+            }
+        }
+    }
+    return QWidget::eventFilter(o, e);
+}
+
+void NetManagerWidget::showEvent(QShowEvent* e)
+{
+    QWidget::showEvent(e);
+    if (!listedOnce_) {
+        listedOnce_ = true;
+        QTimer::singleShot(0, this, [this] { refreshAdapters(); });
+    }
+}
+
+void NetManagerWidget::syncRowWidths()
+{
+    if (!adapterList_) return;
+    const int w = adapterList_->viewport()->width();
+    if (w <= 0) return;
+    for (int i = 0; i < adapterList_->count(); ++i) {
+        auto* it = adapterList_->item(i);
+        const QSize hint = it->sizeHint();
+        it->setSizeHint(QSize(w, hint.height()));
+        if (auto* r = adapterList_->itemWidget(it)) r->setMinimumWidth(w);
+    }
+}
+
 void NetManagerWidget::buildUi()
 {
     auto* root = new QHBoxLayout(this);
@@ -105,7 +153,7 @@ void NetManagerWidget::buildUi()
 
     splitter->setStretchFactor(0, 0);
     splitter->setStretchFactor(1, 1);
-    splitter->setSizes({300, 620});
+    splitter->setSizes({290, 670});
     root->addWidget(splitter, 1);
 }
 
@@ -146,7 +194,9 @@ QWidget* NetManagerWidget::buildLeftPanel()
     adapterList_ = new QListWidget(listCard);
     adapterList_->setFrameShape(QFrame::NoFrame);
     adapterList_->setSpacing(6);
+    adapterList_->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
     connect(adapterList_, &QListWidget::currentRowChanged, this, &NetManagerWidget::selectAdapter);
+    adapterList_->viewport()->installEventFilter(this);
     listLayout->addWidget(adapterList_, 1);
 
     countLabel_ = new QLabel(listCard);
@@ -244,50 +294,76 @@ void NetManagerWidget::refreshAdapters()
 
     int shown = 0;
     int selectRow = -1;
+    // 视口可用宽度估算：卡片内边距 14*2、行内边距 10*2、星标 20、间距 6*2、按钮 44
+    const int vpW = adapterList_->viewport()->width() > 120 ? adapterList_->viewport()->width() : 250;
+    const int nameAvail = vpW - 28 - 20 - 20 - 12 - 44;
+    const int descAvail = vpW - 28 - 20 - 26;
     for (const treasure::AdapterInfo& a : filtered) {
         auto* item = new QListWidgetItem(adapterList_);
         auto* row = new QWidget;
+        row->setMinimumWidth(vpW);
+        row->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Preferred);
         auto* rowL = new QVBoxLayout(row);
-        rowL->setContentsMargins(8, 6, 8, 6);
-        rowL->setSpacing(2);
+        rowL->setContentsMargins(10, 8, 10, 8);
+        rowL->setSpacing(3);
+        row->setMinimumHeight(58);
 
         auto* top = new QHBoxLayout;
         top->setSpacing(6);
+        top->setContentsMargins(0, 0, 0, 0);
 
         const bool starred = starred_.contains(a.guid);
         auto* starBtn = new QPushButton(starred ? QStringLiteral("★") : QStringLiteral("☆"), row);
-        starBtn->setFixedSize(26, 26);
+        starBtn->setFixedSize(20, 20);
         starBtn->setCursor(Qt::PointingHandCursor);
         starBtn->setStyleSheet(QStringLiteral(
-            "QPushButton { border: none; background: transparent; font-size: 15px; "
-            "color: %1; } QPushButton:hover { color: %1; }")
+            "QPushButton { border: none; background: transparent; font-size: 13px; padding: 0; "
+            "min-width: 20px; max-width: 20px; width: 20px; color: %1; }"
+            "QPushButton:hover { color: %1; }")
             .arg(starred ? QStringLiteral("#E8A33D") : QStringLiteral("#7E90A2")));
         connect(starBtn, &QPushButton::clicked, this, [this, guid = a.guid] { toggleStar(guid); });
-        top->addWidget(starBtn);
+        top->addWidget(starBtn, 0, Qt::AlignTop);
 
-        auto* name = new QLabel(a.name, row);
+        auto* name = new QLabel(row);
         name->setStyleSheet(QStringLiteral("font-weight: 600;"));
-        name->setToolTip(a.description);
+        name->setMinimumWidth(0);
+        name->setToolTip(a.name);
+        name->installEventFilter(this);
+        elideLabel(name, a.name, nameAvail);
         top->addWidget(name, 1);
 
         auto* toggleBtn = new QPushButton(a.up ? QStringLiteral("禁用") : QStringLiteral("启用"), row);
-        toggleBtn->setFixedHeight(26);
-        toggleBtn->setMinimumWidth(56);
+        toggleBtn->setFixedSize(44, 22);
         toggleBtn->setCursor(Qt::PointingHandCursor);
         toggleBtn->setStyleSheet(a.up
-            ? QStringLiteral("QPushButton { color: #E5484D; }")
-            : QStringLiteral("QPushButton { color: #40C882; }"));
+            ? QStringLiteral(
+                "QPushButton { color:#E5484D; background:rgba(229,72,77,.14); font-size:12px; "
+                "min-width:44px; max-width:44px; width:44px; "
+                "border:1px solid rgba(229,72,77,.40); border-radius:5px; padding:0 6px; }"
+                "QPushButton:hover { background:rgba(229,72,77,.24); }")
+            : QStringLiteral(
+                "QPushButton { color:#40C882; background:rgba(64,200,130,.14); font-size:12px; "
+                "min-width:44px; max-width:44px; width:44px; "
+                "border:1px solid rgba(64,200,130,.40); border-radius:5px; padding:0 6px; }"
+                "QPushButton:hover { background:rgba(64,200,130,.24); }"));
         connect(toggleBtn, &QPushButton::clicked, this, [this, a] { toggleEnabled(a); });
-        top->addWidget(toggleBtn);
+        top->addWidget(toggleBtn, 0, Qt::AlignTop);
         rowL->addLayout(top);
 
-        auto* desc = new QLabel(a.description, row);
+        auto* desc = new QLabel(row);
         desc->setObjectName(QStringLiteral("secondary"));
-        desc->setMaximumWidth(220);
+        desc->setMinimumWidth(0);
+        desc->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Preferred);
+        desc->setIndent(26);
+        desc->setToolTip(a.description);
+        desc->installEventFilter(this);
+        elideLabel(desc, a.description, descAvail);
         rowL->addWidget(desc);
 
+        row->setMaximumWidth(vpW);
         item->setData(Qt::UserRole, a.guid);
-        item->setSizeHint(row->sizeHint());
+        const QSize hint = row->sizeHint();
+        item->setSizeHint(QSize(vpW, hint.height()));
         adapterList_->addItem(item);
         adapterList_->setItemWidget(item, row);
         if (!curGuid.isEmpty() && a.guid == curGuid) selectRow = shown;
@@ -473,7 +549,7 @@ QWidget* NetManagerWidget::buildIpPage()
 
         auto* form = new QGridLayout;
         form->setHorizontalSpacing(12);
-        form->setVerticalSpacing(10);
+        form->setVerticalSpacing(14);
         auto* ipL = new QLabel(QStringLiteral("IP 地址"), card);
         ipEdit_ = new QLineEdit(card);
         auto* maskL = new QLabel(QStringLiteral("子网掩码"), card);

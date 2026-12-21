@@ -35,6 +35,10 @@ class NetManagerWidget : public QWidget {
 public:
     explicit NetManagerWidget(QWidget* parent = nullptr);
 
+protected:
+    bool eventFilter(QObject* o, QEvent* e) override;
+    void showEvent(QShowEvent* e) override;
+
 private slots:
     void refreshAdapters();
     void selectAdapter(int row);
@@ -70,6 +74,8 @@ private:
     QString currentTarget() const;  // 诊断 / ping 目标：网关或外网
     void applyWithPrivilege(const treasure::NetProfile& p);
 
+    static void elideLabel(QLabel* l, const QString& full, int avail);
+    void syncRowWidths();
     // 星标（常用置顶）
     void loadStars();
     void saveStars();
@@ -97,6 +103,7 @@ private:
     QLabel* countLabel_ = nullptr;
     QWidget* leftPanel_ = nullptr;
     QSet<QString> starred_;
+    bool listedOnce_ = false;
     QLabel* txRateLabel_ = nullptr;
     QLabel* rxRateLabel_ = nullptr;
     QLabel* txTotalLabel_ = nullptr;
