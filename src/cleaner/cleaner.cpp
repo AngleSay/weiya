@@ -174,7 +174,7 @@ static bool isProtected(const QString& path)
     return false;
 }
 
-CleanReport Cleaner::clean(const QList<ResultItem>& items)
+CleanReport Cleaner::clean(const QList<ResultItem>& items, CleanProgressCb cb)
 {
     CleanReport report;
 
@@ -183,8 +183,12 @@ CleanReport Cleaner::clean(const QList<ResultItem>& items)
     QString regBackupDir;
 #endif
 
+    const int total = items.size();
+    int done = 0;
     for (const ResultItem& item : items) {
         if (!item.selected) continue;
+        if (cb) cb(done, total, item.path);
+        ++done;
         // 红线：个人资料（书签 / 密码库 / Cookie / 聊天记录 / 工作文档）永不自动删除
         if (item.category == Category::ProtectedData) {
             ++report.failed;
@@ -251,6 +255,7 @@ CleanReport Cleaner::clean(const QList<ResultItem>& items)
             report.failedReasons << failReasonText(reason);
         }
     }
+    if (cb) cb(total, total, QString());
     return report;
 }
 

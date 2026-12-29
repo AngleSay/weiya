@@ -5,6 +5,11 @@
 #include "idcardgeneratorwidget.h"
 #include "hostsmanagerwidget.h"
 #include "netmanagerwidget.h"
+#include "maintenancewidget.h"
+#include "connectioninspectorwidget.h"
+#include "optimizationwidget.h"
+#include "filelockerwidget.h"
+#include "firewallwidget.h"
 #include "apptheme.h"
 #include "theme.h"
 
@@ -12,6 +17,7 @@
 #include <QDialog>
 #include <QFrame>
 #include <QGridLayout>
+#include <QSizePolicy>
 #include <QPalette>
 #include <QHBoxLayout>
 #include <QLabel>
@@ -21,6 +27,8 @@
 #include <QNetworkRequest>
 #include <QPushButton>
 #include <QResizeEvent>
+#include <QScreen>
+#include <QScrollArea>
 #include <QStackedWidget>
 #include <QVBoxLayout>
 #include <QtConcurrent>
@@ -120,15 +128,11 @@ void TreasurePanel::buildUi()
     infoRow->addWidget(btnRefresh, 0, Qt::AlignVCenter);
     layout->addWidget(infoCard);
 
-    // 功能卡片墙
+    // 功能卡片墙：按「网络 / 实用工具 / 开发辅助」分组，同组卡片连续排布。
     gridHost_ = new QWidget(this);
-    grid_ = new QGridLayout(gridHost_);
-    grid_->setSpacing(14);
-    grid_->setContentsMargins(0, 0, 0, 0);
     layout->addWidget(gridHost_, 1);
 
-    // 功能登记：新增功能在此追加卡片
-    const QList<FeatureCard> features = {
+    const QList<FeatureCard> allFeatures = {
         { QStringLiteral("antirevoke"), QStringLiteral("消息防撤回"),
           QStringLiteral("QQ / 微信防撤回，对方撤回后消息仍保留；支持微信多开补丁"),
           QStringLiteral(":/icons/shield.svg"), QString() },
@@ -144,22 +148,47 @@ void TreasurePanel::buildUi()
         { QStringLiteral("netmanager"), QStringLiteral("网卡管理"),
           QStringLiteral("网卡枚举、固定 IP / DHCP / DNS 一键切换、配置库套用、主机扫描、网络诊断与 DNS 测速"),
           QStringLiteral(":/icons/network.svg"), QString() },
+        { QStringLiteral("firewall"), QStringLiteral("防火墙与远程访问"),
+          QStringLiteral("查看防火墙各配置文件开关、远程桌面被连接状态，枚举并启停入站端口规则、新增端口放行"),
+          QStringLiteral(":/icons/shield.svg"), QString() },
+        { QStringLiteral("maintenance"), QStringLiteral("系统维护"),
+          QStringLiteral("刷新 DNS 缓存、重建图标缓存、重启资源管理器等经过验证的一键修复动作"),
+          QStringLiteral(":/icons/shield.svg"), QString() },
+        { QStringLiteral("netinspect"), QStringLiteral("连接排查"),
+          QStringLiteral("枚举本机 TCP / UDP 端点与占用进程，按地址 / 端口 / 进程过滤，只读查看"),
+          QStringLiteral(":/icons/network.svg"), QString() },
+        { QStringLiteral("optimization"), QStringLiteral("系统优化"),
+          QStringLiteral("性能 / 隐私 / 外观分组开关，HKCU 级注册表项，切换即时生效且可回滚"),
+          QStringLiteral(":/icons/clean.svg"), QString() },
+        { QStringLiteral("filelock"), QStringLiteral("文件占用"),
+          QStringLiteral("输入文件或目录，基于 Restart Manager 定位占用它的进程，只读查看"),
+          QStringLiteral(":/icons/shield.svg"), QString() },
     };
-    for (const FeatureCard& f : features) {
-        QWidget* card = buildFeatureCard(f);
-        cards_.append({f.key, card});
-        // 非补丁类功能不参与安装状态评估，角标置为静态「可用」
-        if (f.key != QStringLiteral("antirevoke")) {
-            if (QLabel* st = cardStatuses_.value(f.key)) st->setText(QStringLiteral("可用"));
-        }
+
+    const QList<ToolGroup> groups = {
+        { QStringLiteral("网络工具"), { "hosts", "netmanager", "firewall" } },
+        { QStringLiteral("实用工具"), { "antirevoke", "maintenance", "netinspect", "optimization", "filelock" } },
+        { QStringLiteral("开发辅助"), { "phonegen", "idgen" } },
+    };
+
+    QHash<QString, FeatureCard> byKey;
+    for (const FeatureCard& f : allFeatures) byKey[f.key] = f;
+
+    for (const ToolGroup& g : groups) {
+        QList<FeatureCard> cards;
+        for (const QString& k : g.keys) if (byKey.contains(k)) cards << byKey[k];
+        if (cards.isEmpty()) continue;
+        QWidget* gw = buildGroup(g.title, cards);
+        layout->addWidget(gw);
     }
-    relayoutCards();
+    layout->addStretch(1);
 }
 
 QWidget* TreasurePanel::buildFeatureCard(const FeatureCard& feature)
 {
     auto* card = new FeatureCardFrame(gridHost_);
-    card->setFixedWidth(340);
+    card->setMinimumWidth(260);
+    card->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Preferred);
     auto* cardLayout = new QVBoxLayout(card);
     cardLayout->setContentsMargins(18, 16, 18, 16);
     cardLayout->setSpacing(10);
@@ -203,19 +232,60 @@ QWidget* TreasurePanel::buildFeatureCard(const FeatureCard& feature)
     return card;
 }
 
+QWidget* TreasurePanel::buildGroup(const QString& title, const QList<FeatureCard>& cards)
+{
+    auto* group = new QWidget(gridHost_);
+    auto* gv = new QVBoxLayout(group);
+    gv->setContentsMargins(0, 0, 0, 0);
+    gv->setSpacing(10);
+
+    auto* head = new QLabel(title, group);
+    head->setObjectName("secondary");
+    QFont f = head->font(); f.setBold(true); head->setFont(f);
+    gv->addWidget(head);
+
+    auto* grid = new QGridLayout;
+    grid->setSpacing(14);
+    grid->setContentsMargins(0, 0, 0, 0);
+
+    QList<QWidget*> cardWidgets;
+    for (int i = 0; i < cards.size(); ++i) {
+        QWidget* card = buildFeatureCard(cards[i]);
+        cards_.append({cards[i].key, card});
+        if (cards[i].key != QStringLiteral("antirevoke")) {
+            if (QLabel* st = cardStatuses_.value(cards[i].key)) st->setText(QStringLiteral("可用"));
+        }
+        cardWidgets << card;
+    }
+    groupGrids_.append({grid, cardWidgets});
+    gv->addLayout(grid);
+    relayoutGroup(grid, cardWidgets);
+    return group;
+}
+
+int TreasurePanel::currentColumns() const
+{
+    // 一行最多三列；按容器宽度回落，每列最小约 274（卡片 260 + 间距 14）
+    const int avail = gridHost_ && gridHost_->width() > 0 ? gridHost_->width() : width();
+    return qBound(1, avail / 274, 3);
+}
+
+void TreasurePanel::relayoutGroup(QGridLayout* grid, const QList<QWidget*>& cards)
+{
+    if (!grid || cards.isEmpty()) return;
+    const int cols = currentColumns();
+    // 移除旧布局项（卡片控件本身保留，仅脱离网格）
+    while (grid->count() > 0) grid->takeAt(0);
+    for (int c = 0; c < cols; ++c) grid->setColumnStretch(c, 1);
+    for (int i = 0; i < cards.size(); ++i)
+        grid->addWidget(cards[i], i / cols, i % cols);
+}
+
 void TreasurePanel::relayoutCards()
 {
-    // 视口宽度决定列数（卡片 340px，列不拉伸，多余空间留给尾部弹性列）
-    const int width = gridHost_->width() > 0 ? gridHost_->width() : this->width();
-    const int cols = qMax(1, (width + 14) / 354);
-    while (QLayoutItem* item = grid_->takeAt(0)) delete item;
-    grid_->setAlignment(Qt::AlignLeft | Qt::AlignTop);
-    grid_->setColumnStretch(cols, 1);
-    const int rows = (cards_.size() + cols - 1) / cols;
-    grid_->setRowStretch(rows, 1);   // 尾部弹性行：卡片置顶不拉伸
-    for (int i = 0; i < cards_.size(); ++i) {
-        grid_->addWidget(cards_[i].second, i / cols, i % cols);
-    }
+    // 窗口缩放：按当前宽度把每个分组网格重新分列
+    for (const auto& g : groupGrids_)
+        relayoutGroup(g.first, g.second);
 }
 
 void TreasurePanel::resizeEvent(QResizeEvent* event)
@@ -237,6 +307,12 @@ void TreasurePanel::openFeature(const QString& key)
     dialog->setWindowTitle(QString()); // 不显示标题小标题
     dialog->setMinimumSize(980, 660);
     dialog->resize(1000, 680);
+    // 内容偏高时弹窗不得被撑出屏幕，超出部分交由内部 QScrollArea 滚动
+    if (const QScreen* scr = dialog->screen()) {
+        const QRect avail = scr->availableGeometry();
+        dialog->setMaximumHeight(avail.height() - 32);
+        dialog->setMaximumWidth(avail.width() - 32);
+    }
     dialog->setAttribute(Qt::WA_DeleteOnClose, false);
     dialog->setAutoFillBackground(true);
     {
@@ -255,7 +331,13 @@ void TreasurePanel::openFeature(const QString& key)
     const bool lightBody = ThemeConfig::load().isLight();
     body->setStyleSheet(QStringLiteral("background-color: %1;")
         .arg(lightBody ? QStringLiteral("#FFFFFF") : QStringLiteral("#171F29")));
-    dlgLayout->addWidget(body, 1);
+
+    auto* scroll = new QScrollArea(dialog);
+    scroll->setWidgetResizable(true);
+    scroll->setFrameShape(QFrame::NoFrame);
+    scroll->setAttribute(Qt::WA_StyledBackground, true);
+    scroll->setWidget(body);
+    dlgLayout->addWidget(scroll, 1);
 
     openDialogs_[key] = dialog;
     connect(dialog, &QDialog::finished, this, [this, key] { openDialogs_.remove(key); });
@@ -310,6 +392,21 @@ QWidget* TreasurePanel::createFeatureWidget(const QString& key, QWidget* parent)
     }
     if (key == QStringLiteral("netmanager")) {
         return new NetManagerWidget(parent);
+    }
+    if (key == QStringLiteral("firewall")) {
+        return new FirewallWidget(parent);
+    }
+    if (key == QStringLiteral("maintenance")) {
+        return new MaintenanceWidget(parent);
+    }
+    if (key == QStringLiteral("netinspect")) {
+        return new ConnectionInspectorWidget(parent);
+    }
+    if (key == QStringLiteral("optimization")) {
+        return new OptimizationWidget(parent);
+    }
+    if (key == QStringLiteral("filelock")) {
+        return new FileLockerWidget(parent);
     }
     auto* placeholder = new QLabel(QStringLiteral("功能开发中：%1").arg(key), parent);
     placeholder->setAlignment(Qt::AlignCenter);
@@ -479,10 +576,12 @@ void TreasurePanel::updateCardStatuses()
         status->setStyleSheet("color: #1296DB; font-weight: 600; background: transparent;");
     } else if (anyMissing) {
         status->setText("未安装 QQ / 微信");
-        status->setStyleSheet("color: #93A5B6; background: transparent;");
+        status->setStyleSheet(ThemeConfig::load().isLight() ? "color: #5A6B7B; background: transparent;"
+                                                           : "color: #93A5B6; background: transparent;");
     } else {
         status->setText("暂不支持当前版本");
-        status->setStyleSheet("color: #93A5B6; background: transparent;");
+        status->setStyleSheet(ThemeConfig::load().isLight() ? "color: #5A6B7B; background: transparent;"
+                                                           : "color: #93A5B6; background: transparent;");
     }
 }
 

@@ -52,7 +52,7 @@ void addAccountCaches(const QString& root, const QString& appName,
             item.subCategory = SubCategory::ChatCache;
             item.path        = p;
             item.isDirectory = true;
-            item.sizeBytes   = fsutil::directorySize(p);
+            item.sizeBytes   = fsutil::directorySize(p, 5, 15000);
             item.drive       = fsutil::driveOf(p);
             item.entryName   = acc.fileName();
             item.description = QString("%1 聊天缓存（不含聊天记录）").arg(appName);
@@ -85,7 +85,7 @@ void ChatCacheScanner::scan(QList<ResultItem>& out, ProgressCb cb)
             item.subCategory = SubCategory::ChatCache;
             item.path        = wxGlobalCache;
             item.isDirectory = true;
-            item.sizeBytes   = fsutil::directorySize(wxGlobalCache);
+            item.sizeBytes   = fsutil::directorySize(wxGlobalCache, 5, 15000);
             item.drive       = fsutil::driveOf(wxGlobalCache);
             item.description = "企业微信 聊天缓存（不含聊天记录）";
             out.push_back(item);

@@ -1,4 +1,5 @@
 #include "trafficchart.h"
+#include "theme.h"
 
 #include <QPainter>
 #include <QPainterPath>
@@ -35,9 +36,10 @@ void TrafficChart::paintEvent(QPaintEvent*)
     p.setRenderHint(QPainter::Antialiasing, true);
     const QRect r = rect().adjusted(2, 4, -2, -4);
     if (r.isEmpty()) return;
+    const bool light = ThemeConfig::load().isLight();
 
     // 背景网格线
-    p.setPen(QPen(QColor(255, 255, 255, 18), 1));
+    p.setPen(QPen(light ? QColor(15, 35, 55, 18) : QColor(255, 255, 255, 18), 1));
     for (int i = 1; i <= 3; ++i) {
         const int y = r.top() + r.height() * i / 4;
         p.drawLine(r.left(), y, r.right(), y);
@@ -45,7 +47,7 @@ void TrafficChart::paintEvent(QPaintEvent*)
 
     const int n = samples_.size();
     if (n < 2) {
-        p.setPen(QColor(126, 144, 162));
+        p.setPen(light ? QColor("#5A6B7B") : QColor(126, 144, 162));
         p.drawText(r, Qt::AlignCenter, QStringLiteral("暂无数据"));
         return;
     }

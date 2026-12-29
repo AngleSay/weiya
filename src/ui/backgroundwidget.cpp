@@ -66,7 +66,7 @@ void BackgroundWidget::paintEvent(QPaintEvent* ev)
 
         // 半透明蒙层：压暗背景图，保证标题文字在任何图上对比清晰
         QColor veil(cfg_.resolvedBgColor());
-        veil.setAlpha(205);
+        veil.setAlpha(178);
         p.fillRect(rect(), veil);
     }
 }

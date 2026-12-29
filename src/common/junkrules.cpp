@@ -142,6 +142,7 @@ QList<JunkTarget> devCacheTargets()
 
     if (!appData.isEmpty()) {
         out.push_back({appData + "\\npm-cache", {}, "npm 包缓存", Category::JunkFile, SubCategory::DevCache, true});
+        out.push_back({appData + "\\Yarn\\Cache", {}, "Yarn 包缓存", Category::JunkFile, SubCategory::DevCache, true});
     }
     if (!local.isEmpty()) {
         out.push_back({local + "\\pip\\Cache", {}, "pip 下载缓存", Category::JunkFile, SubCategory::DevCache, true});
@@ -156,6 +157,8 @@ QList<JunkTarget> devCacheTargets()
         out.push_back({home + "\\.m2\\repository", {}, "Maven 本地仓库（清理后需重新下载依赖）",
                        Category::JunkFile, SubCategory::DevCache, true});
         out.push_back({home + "\\.cargo\\registry", {}, "Cargo 注册表缓存（清理后需重新下载依赖）",
+                       Category::JunkFile, SubCategory::DevCache, true});
+        out.push_back({home + "\\go\\pkg\\mod", {}, "Go 模块缓存（清理后需重新下载依赖）",
                        Category::JunkFile, SubCategory::DevCache, true});
         out.push_back({home + "\\.nuget\\packages", {}, "NuGet 全局包缓存（清理后需重新还原）",
                        Category::JunkFile, SubCategory::DevCache, true});

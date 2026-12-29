@@ -17,10 +17,11 @@ namespace dc {
 namespace {
 
 // 设置卡片的栏目标题（小字、灰色、 uppercase 感）
-QLabel* makeCaption(const QString& text, QWidget* parent)
+QLabel* makeCaption(const QString& text, bool light, QWidget* parent)
 {
     auto* l = new QLabel(text, parent);
-    l->setStyleSheet("background: transparent; color: #A6B6C4; font-size: 12px; font-weight: 600;");
+    l->setStyleSheet(QStringLiteral("background: transparent; color: %1; font-size: 12px; font-weight: 600;")
+        .arg(light ? QStringLiteral("#5A6B7B") : QStringLiteral("#A6B6C4")));
     return l;
 }
 
@@ -50,7 +51,7 @@ void AppearancePanel::buildUi()
     configLayout->setContentsMargins(20, 18, 20, 18);
     configLayout->setSpacing(12);
 
-    configLayout->addWidget(makeCaption("主题色", this));
+    configLayout->addWidget(makeCaption("主题色", cfg_.isLight(), this));
     auto* swatchRow = new QHBoxLayout;
     swatchRow->setSpacing(12);
     QButtonGroup* swatchGroup = new QButtonGroup(this);
@@ -72,7 +73,7 @@ void AppearancePanel::buildUi()
     swatchRow->addStretch(1);
     configLayout->addLayout(swatchRow);
 
-    configLayout->addWidget(makeCaption("外观模式", this));
+    configLayout->addWidget(makeCaption("外观模式", cfg_.isLight(), this));
     auto* modeSeg = new QFrame(configCard);
     modeSeg->setObjectName("segmented");
     modeSeg->setFixedWidth(260);
@@ -103,10 +104,12 @@ void AppearancePanel::buildUi()
 
     auto* divider1 = new QFrame(configCard);
     divider1->setFrameShape(QFrame::HLine);
-    divider1->setStyleSheet("background: rgba(255,255,255,0.08); max-height: 1px; border: none;");
+    divider1->setStyleSheet(QStringLiteral("background: %1; max-height: 1px; border: none;")
+        .arg(cfg_.isLight() ? QStringLiteral("rgba(15,35,55,0.10)")
+                            : QStringLiteral("rgba(255,255,255,0.08)")));
     configLayout->addWidget(divider1);
 
-    configLayout->addWidget(makeCaption("背景模式", this));
+    configLayout->addWidget(makeCaption("背景模式", cfg_.isLight(), this));
     segmented_ = new QFrame(configCard);
     segmented_->setObjectName("segmented");
     segmented_->setFixedWidth(180);
@@ -136,13 +139,13 @@ void AppearancePanel::buildUi()
         commit();
     });
 
-    configLayout->addWidget(makeCaption("背景颜色", this));
+    configLayout->addWidget(makeCaption("背景颜色", cfg_.isLight(), this));
     btnColor_ = new QPushButton(configCard);
     btnColor_->setFixedHeight(36);
     connect(btnColor_, &QPushButton::clicked, this, &AppearancePanel::onPickColor);
     configLayout->addWidget(btnColor_);
 
-    configLayout->addWidget(makeCaption("背景图片", this));
+    configLayout->addWidget(makeCaption("背景图片", cfg_.isLight(), this));
     auto* imageRow = new QHBoxLayout;
     imageRow->setSpacing(8);
     editImage_ = new QLineEdit(configCard);
@@ -299,9 +302,11 @@ void AppearancePanel::syncControls()
     const bool darkText = bg.lightness() > 150;
     btnColor_->setText(QStringLiteral("    %1").arg(cfg_.bgColor.toUpper()));
     btnColor_->setStyleSheet(QString(
-        "QPushButton { background: %1; color: %2; border: 1px solid rgba(255,255,255,0.15);"
+        "QPushButton { background: %1; color: %2; border: 1px solid %3;"
         " border-radius: 10px; text-align: left; padding-left: 40px; font-weight: 600; }")
-        .arg(cfg_.bgColor, darkText ? QStringLiteral("#1C2E3F") : QStringLiteral("#FFFFFF")));
+        .arg(cfg_.bgColor, darkText ? QStringLiteral("#1C2E3F") : QStringLiteral("#FFFFFF"),
+             cfg_.isLight() ? QStringLiteral("rgba(15,35,55,0.15)")
+                            : QStringLiteral("rgba(255,255,255,0.15)")));
 
     applyPreviewTheme();
 }

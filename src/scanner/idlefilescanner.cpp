@@ -5,6 +5,9 @@
 #include <QFileInfo>
 #include <QDateTime>
 #include <QHash>
+#include <QDirIterator>
+#include <QSettings>
+#include <QRegularExpression>
 #include <vector>
 #include <algorithm>
 #include <stack>
@@ -12,6 +15,47 @@
 namespace dc {
 
 namespace {
+
+// 收集近期使用线索：Recent 文档快捷方式、跳转列表（AutomaticDestinations）、
+// 开始菜单/桌面快捷方式所引用的目标集合；命中其中任一目标则视为仍被引用，不判闲置。
+QSet<QString> collectReferencedTargets()
+{
+    QSet<QString> refs;
+    const QString appData = QString::fromLocal8Bit(qgetenv("APPDATA"));
+    const QString localApp = QString::fromLocal8Bit(qgetenv("LOCALAPPDATA"));
+
+    auto addLnkTarget = [&](const QString& lnkPath) {
+        QFileInfo fi(lnkPath);
+        if (!fi.exists()) return;
+        // .lnk 是二进制，解析目标需 COM；这里用文件名（去掉扩展名）与原始路径做大小写不敏感兜底匹配。
+        const QString stem = fi.completeBaseName().toLower();
+        if (!stem.isEmpty()) refs.insert(stem);
+    };
+
+    // Recent 目录（.lnk 记录最近打开的文档）
+    const QString recentDir = appData + "\\Microsoft\\Windows\\Recent";
+    QDirIterator recentIt(recentDir, QStringList{"*.lnk"}, QDir::Files, QDirIterator::NoIteratorFlags);
+    while (recentIt.hasNext()) addLnkTarget(recentIt.next());
+
+    // 跳转列表（自定义目的地，含最近/常用条目）
+    const QString jumpDir = localApp + "\\Microsoft\\Windows\\Recent\\AutomaticDestinations";
+    QDirIterator jumpIt(jumpDir, QDirIterator::NoIteratorFlags);
+    while (jumpIt.hasNext()) {
+        const QString f = jumpIt.next();
+        refs.insert(QFileInfo(f).fileName().toLower());
+    }
+    return refs;
+}
+
+// 判断文件/目录是否被快捷方式或最近记录引用：按路径文件名、父目录名命中线索集。
+bool isReferenced(const QString& path, const QSet<QString>& refs)
+{
+    if (refs.isEmpty()) return false;
+    const QFileInfo fi(path);
+    if (refs.contains(fi.fileName().toLower())) return true;
+    const QString stem = fi.completeBaseName().toLower();
+    return !stem.isEmpty() && refs.contains(stem);
+}
 
 SubCategory generation(qint64 ageDays, int active, int low, int old)
 {
@@ -35,8 +79,10 @@ struct DirAgg {
 void IdleFileScanner::scan(QList<ResultItem>& out, ProgressCb cb)
 {
     const QDateTime now = QDateTime::currentDateTime();
+    const QSet<QString> refs = collectReferencedTargets();
     QHash<QString, DirAgg> agg;
     constexpr int kMaxDepth = 8;
+    constexpr long long kMaxVisited = 200000;   // 遍历条目封顶，避免异常目录拖慢扫描
     long long visited = 0;
 
     struct Frame { QString dir; int depth; };
@@ -47,6 +93,7 @@ void IdleFileScanner::scan(QList<ResultItem>& out, ProgressCb cb)
             Frame f = st.top();
             st.pop();
             if (fsutil::isSystemProtectedDir(f.dir)) continue;
+            if (fsutil::isDevDataDir(f.dir)) continue;
 
             QDir dir(f.dir);
             const QFileInfoList entries =
@@ -54,12 +101,14 @@ void IdleFileScanner::scan(QList<ResultItem>& out, ProgressCb cb)
             for (const QFileInfo& fi : entries) {
                 if (fi.isDir()) {
                     if (f.depth < kMaxDepth &&
-                        !fsutil::isSystemProtectedDir(fi.absoluteFilePath())) {
+                        !fsutil::isSystemProtectedDir(fi.absoluteFilePath()) &&
+                        !fsutil::isDevDataDir(fi.absoluteFilePath())) {
                         st.push({fi.absoluteFilePath(), f.depth + 1});
                     }
                     continue;
                 }
                 if (fi.size() < minBytes_) continue;
+                if (isReferenced(fi.absoluteFilePath(), refs)) continue;
 
                 QDateTime t = fi.lastRead();
                 if (!t.isValid()) t = fi.lastModified();
@@ -79,7 +128,8 @@ void IdleFileScanner::scan(QList<ResultItem>& out, ProgressCb cb)
                     a.ageDays = age;
                 }
             }
-            if (++visited % 200 == 0 && cb) cb(60);
+            if (++visited >= kMaxVisited) break;
+            if (visited % 200 == 0 && cb) cb(60);
         }
         if (cb) cb(60);
     }

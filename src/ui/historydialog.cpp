@@ -1,4 +1,5 @@
 #include "historydialog.h"
+#include "historytrendchart.h"
 #include "apptheme.h"
 #include "cleaner/cleanhistory.h"
 #include "filesystemutil.h"
@@ -27,6 +28,9 @@ HistoryDialog::HistoryDialog(QWidget* parent) : QDialog(parent)
     summary_ = new QLabel(this);
     summary_->setObjectName("secondary");
     layout->addWidget(summary_);
+
+    trend_ = new HistoryTrendChart(this);
+    layout->addWidget(trend_);
 
     table_ = new QTableWidget(this);
     table_->setColumnCount(4);
@@ -58,6 +62,16 @@ void HistoryDialog::reload()
 {
     const QList<CleanHistoryEntry> entries = CleanHistory::load();
     table_->setRowCount(static_cast<int>(entries.size()));
+
+    // 趋势曲线：记录为新在前，反转为旧到新
+    QList<TrendPoint> points;
+    for (auto it = entries.crbegin(); it != entries.crend(); ++it) {
+        TrendPoint pt;
+        pt.time       = it->time;
+        pt.freedBytes = it->freedBytes;
+        points.push_back(pt);
+    }
+    trend_->setPoints(points);
 
     qint64 totalFreed = 0;
     for (int i = 0; i < entries.size(); ++i) {

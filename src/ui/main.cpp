@@ -24,6 +24,7 @@
 #include "scanner/junkfilescanner.h"
 #include "scanner/largefilescanner.h"
 #include "scanner/duplicatefilescanner.h"
+#include "scanner/similarimagescanner.h"
 #include "scanner/idlefilescanner.h"
 #include "scanner/shortcutscanner.h"
 #include "scanner/chatcachescanner.h"
@@ -55,6 +56,7 @@ QSet<dc::SubCategory> cliSafeSubs(bool deep)
              << dc::SubCategory::PrivacyTrace
              << dc::SubCategory::LargeFile
              << dc::SubCategory::DuplicateFile
+             << dc::SubCategory::SimilarImage
              << dc::SubCategory::IdleActive
              << dc::SubCategory::IdleLow
              << dc::SubCategory::IdleOld
@@ -96,6 +98,8 @@ int runCli(const QCommandLineParser& parser, const QString& drive,
     const QStringList roots = drive.isEmpty()
         ? dc::fsutil::listScannableRoots()
         : QStringList{ drive + "/" };
+    // 遍历型扫描器收口到用户侧目录，不遍历系统盘与程序目录。
+    const QStringList userRoots = dc::fsutil::listUserScanRoots();
 
     QList<dc::BaseScanner*> scanners;
     scanners << new dc::JunkFileScanner()
@@ -106,6 +110,7 @@ int runCli(const QCommandLineParser& parser, const QString& drive,
                  << new dc::PrivacyTraceScanner()
                  << new dc::LargeFileScanner()
                  << new dc::DuplicateFileScanner()
+                 << new dc::SimilarImageScanner()
                  << new dc::IdleFileScanner();
     }
 
@@ -114,6 +119,14 @@ int runCli(const QCommandLineParser& parser, const QString& drive,
     for (dc::BaseScanner* s : scanners) {
         s->setRoots(roots);
         s->setEnabledSubs(enabled);
+        // 遍历型扫描器收口到用户侧根目录。
+        if (dynamic_cast<dc::LargeFileScanner*>(s) ||
+            dynamic_cast<dc::DuplicateFileScanner*>(s) ||
+            dynamic_cast<dc::SimilarImageScanner*>(s) ||
+            dynamic_cast<dc::IdleFileScanner*>(s) ||
+            dynamic_cast<dc::EmptyFolderScanner*>(s)) {
+            s->setRoots(userRoots);
+        }
         if (auto* lfs = dynamic_cast<dc::LargeFileScanner*>(s)) {
             lfs->setMinSizeMB(th.largeFileMinMB);
             lfs->setTopN(th.largeFileTopN);

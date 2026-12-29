@@ -3,9 +3,10 @@
 #include <QDir>
 #include <QFileInfo>
 #include <QFileInfoList>
-#include <QDirIterator>
 #include <QRegularExpression>
 #include <QSet>
+#include <QStorageInfo>
+#include <stack>
 
 #ifdef _WIN32
 #ifndef _WIN32_DCOM
@@ -32,17 +33,48 @@ QString formatSize(qint64 bytes)
     return QString("%1 %2").arg(v, 0, 'f', u == 0 ? 0 : 1).arg(units[u]);
 }
 
-qint64 directorySize(const QString& path)
+QString driveRoot(const QString& path)
+{
+    const QString d = driveOf(path);
+    if (d.isEmpty()) return {};
+    return d + QLatin1Char('/');
+}
+
+qint64 freeBytes(const QString& driveRoot)
+{
+    if (driveRoot.isEmpty()) return -1;
+    QStorageInfo si(driveRoot);
+    if (!si.isValid()) return -1;
+    return si.bytesAvailable();
+}
+
+qint64 directorySize(const QString& path, int maxDepth, int maxEntries)
 {
     QFileInfo fi(path);
     if (!fi.exists()) return -1;
     if (fi.isFile()) return fi.size();
 
+    // 深度受限的显式栈遍历：与 QDirIterator::Subdirectories 相比可在达到条目上限 /
+    // 深度上限时及时停止，避免临时目录、回收站、聊天缓存等海量小文件把扫描长时间卡死。
+    struct Frame { QString dir; int depth; };
+    std::stack<Frame> st;
+    st.push({path, 0});
     qint64 total = 0;
-    QDirIterator it(path, QDir::Files, QDirIterator::Subdirectories);
-    while (it.hasNext()) {
-        it.next();
-        total += it.fileInfo().size();
+    long long visited = 0;
+    while (!st.empty()) {
+        Frame f = st.top();
+        st.pop();
+        QDir dir(f.dir);
+        const QFileInfoList entries =
+            dir.entryInfoList(QDir::Files | QDir::Dirs | QDir::NoDotAndDotDot);
+        for (const QFileInfo& e : entries) {
+            if (e.isDir()) {
+                if (f.depth < maxDepth) st.push({e.absoluteFilePath(), f.depth + 1});
+            } else {
+                total += e.size();
+                if (maxEntries > 0 && ++visited >= maxEntries) return total;
+            }
+        }
     }
     return total;
 }
@@ -134,6 +166,27 @@ QStringList listScannableRoots()
     return roots;
 }
 
+QStringList listUserScanRoots()
+{
+    QStringList roots;
+#ifdef _WIN32
+    const QDir home = QDir::home();
+    const QString homePath = home.absolutePath();
+    // 用户主目录下常见可写目录：文档、下载、桌面、图片、视频、音乐，以及 AppData 缓存根
+    const QStringList subDirs = {
+        "Documents", "Downloads", "Desktop", "Pictures", "Videos", "Music",
+        "AppData/Local", "AppData/Roaming", "AppData/LocalLow"
+    };
+    for (const QString& sub : subDirs) {
+        const QString p = QDir::cleanPath(homePath + "/" + sub);
+        if (QFileInfo::exists(p)) roots << p;
+    }
+#else
+    roots << homePath;
+#endif
+    return roots;
+}
+
 bool isSystemProtectedDir(const QString& path)
 {
 #ifdef _WIN32
@@ -195,6 +248,39 @@ bool isKnownShellDir(const QString& path)
     };
     const QString leaf = parts.last().toLower();
     return shellNames.contains(leaf);
+#else
+    Q_UNUSED(path);
+    return false;
+#endif
+}
+
+bool isDevDataDir(const QString& path)
+{
+#ifdef _WIN32
+    const QString p = QDir::toNativeSeparators(QFileInfo(path).absoluteFilePath()).toLower();
+    const QStringList parts = p.split(QDir::separator(), Qt::SkipEmptyParts);
+    if (parts.isEmpty()) return false;
+    const QString leaf = parts.last();
+
+    // 依赖目录：前端 / 打包工具的海量依赖树，清理价值低
+    static const QStringList depNames = {
+        "node_modules", ".nuxt", ".next", "vendor", "target", "build", "dist",
+        ".gradle", ".m2", ".cargo", ".rustup", ".vscode", ".idea",
+        "weappforeignpkgs", "pars_data", "gecko_cache", "globalstorage",
+        "webruntime"
+    };
+    if (depNames.contains(leaf)) return true;
+
+    // 插件 / 插件自更新缓存 / 编辑器与 WebView 运行时自带扩展与索引
+    static const QStringList pluginPrefixes = {
+        "plugins", "extensions", "languagepacks", "webview", "widevinecdm",
+        "crashpad", "gpu cache", "code cache", "local storage", "session storage",
+        "indexeddb", "service worker", "localstate", "sharedprotobuf"
+    };
+    for (const QString& pre : pluginPrefixes) {
+        if (leaf.startsWith(pre)) return true;
+    }
+    return false;
 #else
     Q_UNUSED(path);
     return false;

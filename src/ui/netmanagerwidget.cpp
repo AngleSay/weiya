@@ -1,6 +1,7 @@
 #include "netmanagerwidget.h"
 #include "trafficchart.h"
 #include "apptheme.h"
+#include "theme.h"
 #include "treasure/netdiagnostics.h"
 #include "treasure/hostscanner.h"
 #include "treasure/dnsbench.h"
@@ -341,7 +342,9 @@ void NetManagerWidget::refreshAdapters()
             "min-width: 20px; max-width: 20px; width: 20px; min-height:20px; max-height:20px; height:20px; "
             "color: %1; }"
             "QPushButton#netStar:hover { color: %1; }")
-            .arg(starred ? QStringLiteral("#E8A33D") : QStringLiteral("#7E90A2")));
+            .arg(starred ? QStringLiteral("#E8A33D")
+                         : (ThemeConfig::load().isLight() ? QStringLiteral("#5A6B7B")
+                                                         : QStringLiteral("#7E90A2"))));
         connect(starBtn, &QPushButton::clicked, this, [this, guid = a.guid] { toggleStar(guid); });
         top->addWidget(starBtn, 0, Qt::AlignTop);
 
@@ -799,7 +802,8 @@ QWidget* NetManagerWidget::buildScanPage()
             hostTable_->setItem(row, 1, new QTableWidgetItem(h.hostname));
             hostTable_->setItem(row, 2, new QTableWidgetItem(h.mac));
             auto* st = new QTableWidgetItem(h.online ? QStringLiteral("在线") : QStringLiteral("—"));
-            st->setForeground(h.online ? QBrush(QColor("#40C882")) : QBrush(QColor("#7E90A2")));
+            st->setForeground(h.online ? QBrush(QColor("#40C882"))
+                : QBrush(ThemeConfig::load().isLight() ? QColor("#5A6B7B") : QColor("#7E90A2")));
             hostTable_->setItem(row, 3, st);
             const QString last = h.lastSeenMs > 0
                 ? QDateTime::fromMSecsSinceEpoch(h.lastSeenMs).toString(QStringLiteral("HH:mm:ss"))
@@ -958,7 +962,8 @@ void NetManagerWidget::onMonitorTick()
         rxRateLabel_->setText(treasure::formatRate(0));
         if (trafficStateLabel_) {
             trafficStateLabel_->setText(QStringLiteral("● 未连接"));
-            trafficStateLabel_->setStyleSheet(QStringLiteral("color: #7E90A2;"));
+            trafficStateLabel_->setStyleSheet(ThemeConfig::load().isLight()
+                ? QStringLiteral("color: #5A6B7B;") : QStringLiteral("color: #7E90A2;"));
         }
     } else {
         qint64 txBps = 0, rxBps = 0;

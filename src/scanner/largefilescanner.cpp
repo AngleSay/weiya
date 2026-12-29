@@ -23,6 +23,7 @@ void LargeFileScanner::scan(QList<ResultItem>& out, ProgressCb cb)
     };
     std::priority_queue<ResultItem, std::vector<ResultItem>, SizeCmp> heap;
     constexpr int kMaxDepth = 8;
+    constexpr long long kMaxVisited = 200000;   // 遍历条目封顶，异常大目录及时退出
     long long visited = 0;
 
     for (const QString& root : roots_) {
@@ -32,6 +33,7 @@ void LargeFileScanner::scan(QList<ResultItem>& out, ProgressCb cb)
             Frame f = st.top();
             st.pop();
             if (fsutil::isSystemProtectedDir(f.dir)) continue;
+            if (fsutil::isDevDataDir(f.dir)) continue;
 
             QDir dir(f.dir);
             const QFileInfoList entries =
@@ -39,7 +41,8 @@ void LargeFileScanner::scan(QList<ResultItem>& out, ProgressCb cb)
             for (const QFileInfo& fi : entries) {
                 if (fi.isDir()) {
                     if (f.depth < kMaxDepth &&
-                        !fsutil::isSystemProtectedDir(fi.absoluteFilePath())) {
+                        !fsutil::isSystemProtectedDir(fi.absoluteFilePath()) &&
+                        !fsutil::isDevDataDir(fi.absoluteFilePath())) {
                         st.push({fi.absoluteFilePath(), f.depth + 1});
                     }
                 } else if (fi.size() >= minBytes_) {
@@ -59,7 +62,8 @@ void LargeFileScanner::scan(QList<ResultItem>& out, ProgressCb cb)
                     }
                 }
             }
-            if (++visited % 200 == 0 && cb) cb(60);
+            if (++visited >= kMaxVisited) break;
+            if (visited % 200 == 0 && cb) cb(60);
         }
         if (cb) cb(60);
     }

@@ -65,12 +65,15 @@ void AppPanel::buildUi()
     btnCopyPath_ = new QPushButton("复制路径", this);
     btnUninstall_ = new QPushButton("卸载", this);
     btnUninstall_->setObjectName("danger");
+    btnBatchUninstall_ = new QPushButton("批量卸载", this);
+    btnBatchUninstall_->setObjectName("danger");
 
     toolRow->addWidget(editSearch_, 1);
     toolRow->addWidget(btnRefresh_);
     toolRow->addWidget(btnOpenDir_);
     toolRow->addWidget(btnCopyPath_);
     toolRow->addWidget(btnUninstall_);
+    toolRow->addWidget(btnBatchUninstall_);
     layout->addWidget(toolCard);
 
     model_ = new QStandardItemModel(this);
@@ -81,7 +84,7 @@ void AppPanel::buildUi()
     table_->setAlternatingRowColors(true);
     table_->setModel(model_);
     table_->setSelectionBehavior(QAbstractItemView::SelectRows);
-    table_->setSelectionMode(QAbstractItemView::SingleSelection);
+    table_->setSelectionMode(QAbstractItemView::ExtendedSelection);
     table_->horizontalHeader()->setStretchLastSection(true);
     table_->verticalHeader()->hide();
     table_->setColumnWidth(Name, 180);
@@ -149,6 +152,7 @@ void AppPanel::buildUi()
     connect(btnOpenDir_, &QPushButton::clicked, this, &AppPanel::openInstallDir);
     connect(btnCopyPath_, &QPushButton::clicked, this, &AppPanel::copyPath);
     connect(btnUninstall_, &QPushButton::clicked, this, &AppPanel::onUninstall);
+    connect(btnBatchUninstall_, &QPushButton::clicked, this, &AppPanel::onBatchUninstall);
     connect(table_, &QTableView::doubleClicked, this, &AppPanel::openInstallDir);
     updateEmptyState();
 }
@@ -201,9 +205,14 @@ void AppPanel::onSearch(const QString& text)
 
 void AppPanel::fillTable(const QList<ResultItem>& items)
 {
-    shownItems_ = items;
+    // 大占用排行：按占用体量降序，便于优先处理占空间大的软件。
+    QList<ResultItem> sorted = items;
+    std::sort(sorted.begin(), sorted.end(), [](const ResultItem& a, const ResultItem& b) {
+        return a.sizeBytes > b.sizeBytes;
+    });
+    shownItems_ = sorted;
     model_->removeRows(0, model_->rowCount());
-    for (const ResultItem& it : items) {
+    for (const ResultItem& it : sorted) {
         const QString date = it.lastUsed.isValid()
             ? it.lastUsed.toString("yyyy-MM-dd") : QString("—");
         const QStringList row = {
@@ -308,6 +317,41 @@ void AppPanel::onUninstall()
         auto* m = dc::makeMessageBox("information", this, "清理残留", msg, QMessageBox::Ok, QMessageBox::Ok);
         m->exec(); delete m;
     }
+    reload();
+}
+
+void AppPanel::onBatchUninstall()
+{
+    const QModelIndexList rows = table_->selectionModel()->selectedRows();
+    QList<ResultItem> apps;
+    for (const QModelIndex& idx : rows) {
+        if (idx.row() >= 0 && idx.row() < shownItems_.size()) apps << shownItems_.at(idx.row());
+    }
+    if (apps.isEmpty()) {
+        auto* m = dc::makeMessageBox("information", this, "批量卸载", "请先按住 Ctrl / Shift 多选要卸载的软件。", QMessageBox::Ok, QMessageBox::Ok);
+        m->exec(); delete m;
+        return;
+    }
+
+    QStringList names;
+    for (const ResultItem& a : apps) names << a.entryName;
+    auto* q = dc::makeMessageBox("question", this, "批量卸载",
+        QString("将依次调用 %1 个软件的官方卸载向导：\n%2\n\n请在各向导中按提示完成，本工具不直接删除程序文件。是否继续？")
+            .arg(apps.size()).arg(names.join("\n")),
+        QMessageBox::Yes | QMessageBox::No, QMessageBox::No);
+    if (q->exec() != QMessageBox::Yes) { delete q; return; }
+    delete q;
+
+    Uninstaller uninstaller;
+    int started = 0, noCmd = 0;
+    for (const ResultItem& app : apps) {
+        if (app.uninstallCmd.trimmed().isEmpty()) { ++noCmd; continue; }
+        if (uninstaller.runOfficialUninstall(app)) ++started;
+    }
+    QString msg = QString("已启动 %1 个卸载向导").arg(started);
+    if (noCmd > 0) msg += QString("；%1 个无官方卸载命令，已跳过").arg(noCmd);
+    auto* m = dc::makeMessageBox("information", this, "批量卸载", msg, QMessageBox::Ok, QMessageBox::Ok);
+    m->exec(); delete m;
     reload();
 }
 

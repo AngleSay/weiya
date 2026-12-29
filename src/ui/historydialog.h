@@ -6,7 +6,9 @@ class QLabel;
 
 namespace dc {
 
-// 清理历史记录查看器：时间 / 条数 / 释放空间 / 细分类构成，支持导出 CSV。
+class HistoryTrendChart;
+
+// 清理历史记录查看器：趋势曲线 / 时间 / 条数 / 释放空间 / 细分类构成，支持导出 CSV。
 class HistoryDialog : public QDialog {
     Q_OBJECT
 public:
@@ -18,8 +20,9 @@ private slots:
     void reload();
 
 private:
-    QTableWidget* table_  = nullptr;
-    QLabel* summary_      = nullptr;
+    QTableWidget*      table_  = nullptr;
+    QLabel*            summary_ = nullptr;
+    HistoryTrendChart* trend_  = nullptr;
 };
 
 } // namespace dc

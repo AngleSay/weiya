@@ -42,6 +42,7 @@ enum class SubCategory {
     PrivacyTrace,    // 隐私痕迹（最近文档 / 访问记录等）
     LargeFile,       // 大文件
     DuplicateFile,   // 重复文件
+    SimilarImage,    // 感知哈希近似的相似图片（不同码率/压缩/裁剪）
     IdleActive,      // 活跃：近 30 天内使用
     IdleLow,         // 低频：30–90 天未使用
     IdleOld,         // 久未使用：90–180 天
@@ -112,6 +113,10 @@ struct ResultItem {
     Advice   advice = Advice::Caution; // 建议级别
     RiskLevel risk = RiskLevel::Caution; // 风险档位（扫描归一时计算）
     QString  riskReason;     // 一句话风险理由，展示在说明/悬浮提示
+    int      necessityScore = 50; // 必要性评分 0–100：越高越不建议结束/禁用（多维加权）
+    bool     is32Bit = false;     // 进程为 32 位（WOW64）
+    bool     unsignedBuild = false; // 缺少数字签名 / 发布者信息
+    quint64  parentPid = 0;      // 父进程 PID（进程树用）
     FailReason failReason = FailReason::None; // 清理失败归因（cleaner 回填）
 };
 

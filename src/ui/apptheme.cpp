@@ -66,7 +66,7 @@ QString buildStyleSheet(const ThemeConfig& cfg)
         panel        = "#EDF1F5";
         text         = "#1B242E";
         subText      = "#5A6B7B";
-        weakText     = "#8A9BA9";
+        weakText     = "#72869A";
         border       = "rgba(15,35,55,0.10)";
         borderStrong = "rgba(15,35,55,0.18)";
         btnBg        = "#EDF1F5";
@@ -86,28 +86,28 @@ QString buildStyleSheet(const ThemeConfig& cfg)
         inputText    = "#1B242E";
         selectionText = "#1B242E";
     } else {
-        card         = "#171F29";
-        cardHover    = "#1E2833";
-        panel        = "#121922";
+        card         = "#2E3946";
+        cardHover    = "#384452";
+        panel        = "#222C37";
         text         = "#F2F6FA";
-        subText      = "#A6B6C4";
-        weakText     = "#7E90A2";
-        border       = "rgba(255,255,255,0.08)";
-        borderStrong = "rgba(255,255,255,0.16)";
-        btnBg        = "#1E2833";
-        btnHover     = "#26313D";
+        subText      = "#AEC0CE";
+        weakText     = "#96A8B9";
+        border       = "rgba(255,255,255,0.10)";
+        borderStrong = "rgba(255,255,255,0.18)";
+        btnBg        = "#313C48";
+        btnHover     = "#3B4754";
         btnText      = "#DCE6EE";
-        tableBg      = "#141B23";
-        alternate    = "#18212B";
-        headerBg     = "#1B242E";
+        tableBg      = "#27313D";
+        alternate    = "#2A3440";
+        headerBg     = "#303B47";
         headerText   = "#CBD7E1";
-        menuBg       = "#1B242E";
-        scrollBar    = "#33414F";
-        segChecked   = "#26313D";
+        menuBg       = "#303B47";
+        scrollBar    = "#41505F";
+        segChecked   = "#384452";
         sideText     = "rgba(255,255,255,0.78)";
         titleBtnText = "rgba(255,255,255,0.88)";
-        dialogBg     = "#171F29";
-        btnDisabledBg = "#161E27";
+        dialogBg     = "#2E3946";
+        btnDisabledBg = "#1F2730";
         inputText    = "#F2F6FA";
         selectionText = "#FFFFFF";
     }
@@ -148,6 +148,16 @@ QLabel#heroTitle { font-size: 19px; font-weight: 700; color: %7; }
 QLabel#heroSummary { font-size: 13px; font-weight: 600; color: %8; }
 QLabel#heroMeta { font-size: 12px; font-weight: 500; color: %9; }
 
+/* ============ 三笔账概览卡 ============ */
+QFrame#statCard {
+    background-color: %6;
+    border: 1px solid %10;
+    border-radius: 12px;
+}
+QLabel#statTitle { font-size: 12px; font-weight: 600; }
+QLabel#statCount { font-size: 17px; font-weight: 700; color: %7; }
+QLabel#statSize { font-size: 11px; color: %9; }
+
 /* ============ 次按钮 ============ */
 QPushButton {
     background-color: %12;
@@ -181,9 +191,9 @@ QPushButton#primary:hover  {
 }
 QPushButton#primary:pressed { background-color: %2; }
 QPushButton#primary:disabled {
-    background-color: #33414F;
-    border-color: #33414F;
-    color: rgba(255, 255, 255, 0.65);
+    background-color: %25;
+    border-color: %10;
+    color: %9;
 }
 
 /* 危险操作按钮 */
@@ -198,8 +208,24 @@ QPushButton#danger {
 QPushButton#danger:hover  { background-color: qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 #FF6B70, stop:1 #E5484D); }
 QPushButton#danger:pressed { background-color: #B52F34; }
 QPushButton#danger:disabled {
-    background-color: #33414F;
-    color: rgba(255, 255, 255, 0.65);
+    background-color: %25;
+    border-color: %10;
+    color: %9;
+}
+
+/* 操作结果浮条 toast */
+QLabel#toast {
+    background-color: rgba(20, 30, 40, 0.94);
+    border: 1px solid %10;
+    border-radius: 10px;
+    color: #F2F6FA;
+    font-size: 13px;
+    font-weight: 500;
+}
+QLabel#toast[ok="false"] {
+    background-color: rgba(80, 28, 30, 0.94);
+    border-color: rgba(229, 72, 77, 0.5);
+    color: #FFD9DB;
 }
 
 /* ============ 输入框 / 下拉 ============ */
@@ -333,6 +359,7 @@ QLabel#sideBrand {
     alignment: center;
     padding: 18px 20px 2px 20px;
 }
+QWidget#sideSpacer { background: transparent; }
 QLabel#sideFooter {
     color: %22;
     font-size: 11px;

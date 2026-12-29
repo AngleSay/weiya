@@ -1,4 +1,5 @@
 #include "checkdelegate.h"
+#include "resultmodel.h"
 
 #include <QPainter>
 #include <QStyleOptionButton>
@@ -45,6 +46,12 @@ void CheckDelegate::paint(QPainter* painter, const QStyleOptionViewItem& option,
 {
     painter->save();
     painter->setRenderHint(QPainter::Antialiasing, true);
+
+    // 分组头行：不绘制勾选指示器，留空作为聚合行。
+    if (index.data(ResultModel::RowTypeRole).toInt() == 1) {
+        painter->restore();
+        return;
+    }
 
     const bool checked = index.data(Qt::CheckStateRole).toInt() == Qt::Checked;
 

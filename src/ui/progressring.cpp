@@ -1,4 +1,5 @@
 #include "progressring.h"
+#include "theme.h"
 
 #include <QTimer>
 #include <QPainter>
@@ -98,7 +99,9 @@ void ProgressRing::showEvent(QShowEvent* e)
 void ProgressRing::hideEvent(QHideEvent* e)
 {
     QWidget::hideEvent(e);
+    // 仅在忙碌态停止动画；running_ 标记一并复位，保证切回时 showEvent 能重新启动。
     if (timer_) timer_->stop();
+    running_ = false;
 }
 
 void ProgressRing::changeEvent(QEvent* e)
@@ -116,8 +119,17 @@ void ProgressRing::restartTimerIfNeeded()
 {
     if (!timer_) return;
     const bool want = busy_ && isVisible() && !isMinimized();
-    if (want && !running_) { timer_->start(30); running_ = true; }
-    else if (!want && running_) { timer_->stop(); running_ = false; }
+    // 显式对齐 running_：want 已满足时即便定时器此前因 hideEvent 被停、running_ 仍为
+    // true，也要重启；want 不满足时无条件停止。避免切页隐藏 / 切回显示的时序下动画停转。
+    if (want && !running_) {
+        timer_->start(30);
+        running_ = true;
+    } else if (!want && running_) {
+        timer_->stop();
+        running_ = false;
+    } else if (want && running_ && !timer_->isActive()) {
+        timer_->start(30);  // 兜底：定时器被意外停掉但状态标记仍在
+    }
 }
 
 void ProgressRing::paintEvent(QPaintEvent*)
@@ -125,6 +137,7 @@ void ProgressRing::paintEvent(QPaintEvent*)
     QPainter p(this);
     p.setRenderHint(QPainter::Antialiasing, true);
     p.setRenderHint(QPainter::TextAntialiasing, true);
+    const bool light = ThemeConfig::load().isLight();
 
     const QRectF r = rect();
     const qreal side = qMin(r.width(), r.height());
@@ -156,7 +169,7 @@ void ProgressRing::paintEvent(QPaintEvent*)
     }
 
     // 2) 底环：暗色半透明圆环
-    QPen basePen(QColor(255, 255, 255, 26));
+    QPen basePen(light ? QColor(15, 35, 55, 26) : QColor(255, 255, 255, 26));
     basePen.setWidthF(ringWidth_);
     basePen.setCapStyle(Qt::RoundCap);
     p.setPen(basePen);
@@ -209,7 +222,7 @@ void ProgressRing::paintEvent(QPaintEvent*)
         f.setPointSize(22);
         p.setFont(f);
         const QColor centerColor = (status_ == RingStatus::Done && statusColor_.isValid())
-            ? statusColor_ : QColor("#EDF3F8");
+            ? statusColor_ : (light ? QColor("#1B242E") : QColor("#EDF3F8"));
         p.setPen(centerColor);
         QRectF centerBox(ringRect.left(), ringRect.top() + ringRect.height() * 0.28,
                          ringRect.width(), ringRect.height() * 0.34);
@@ -226,7 +239,7 @@ void ProgressRing::paintEvent(QPaintEvent*)
         f.setBold(false);
         f.setPointSize(10);
         p.setFont(f);
-        p.setPen(QColor("#8A9BA9"));
+        p.setPen(light ? QColor("#5A6B7B") : QColor("#8A9BA9"));
         QRectF subBox(ringRect.left(), ringRect.top() + ringRect.height() * 0.62,
                       ringRect.width(), ringRect.height() * 0.22);
         p.drawText(subBox, Qt::AlignCenter, subText_);

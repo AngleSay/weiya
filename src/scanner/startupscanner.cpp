@@ -31,6 +31,18 @@ namespace dc {
 #ifdef _WIN32
 namespace {
 
+advice::ScoreResult scoreStartup(const QString& name, const QString& exe,
+                                 const QString& sourceType, const QString& company = {})
+{
+    advice::ScoreInput si;
+    si.exeName = name;
+    si.imagePath = exe;
+    si.companyName = company;
+    si.sourceType = sourceType;
+    si.signedKnown = !company.isEmpty();
+    return advice::scoreNecessity(si);
+}
+
 // 展开命令行中的 %VAR% 环境变量（如 %windir%）
 QString expandEnv(const QString& src)
 {
@@ -122,7 +134,7 @@ void StartupScanner::scan(QList<ResultItem>& out, ProgressCb cb)
             const QString exe = extractExe(cmd);
             QFileInfo fi(exe);
             const qint64 sz = fi.exists() ? fi.size() : 0;
-            const Advice adv = advice::classify(name, exe);
+            const advice::ScoreResult sr = scoreStartup(name, exe, "registry");
 
             ResultItem item;
             item.category    = Category::StartupEntry;
@@ -133,7 +145,9 @@ void StartupScanner::scan(QList<ResultItem>& out, ProgressCb cb)
             item.drive       = fsutil::driveOf(exe);
             item.source      = key;
             item.entryName   = name;
-            item.advice      = adv;
+            item.advice      = sr.advice;
+            item.necessityScore = sr.score;
+            item.riskReason  = sr.reason;
             item.description = QString("%1 · 注册表启动项%2")
                 .arg(name, rs.runOnce ? "（RunOnce，仅运行一次）" : "");
 
@@ -165,7 +179,7 @@ void StartupScanner::scan(QList<ResultItem>& out, ProgressCb cb)
             const QString exeName = lnk.completeBaseName();
             QFileInfo fi(target);
             const qint64 sz = fi.exists() ? fi.size() : 0;
-            const Advice adv = advice::classify(exeName, target);
+            const advice::ScoreResult sr = scoreStartup(exeName, target, "folder");
 
             ResultItem item;
             item.category    = Category::StartupEntry;
@@ -177,7 +191,9 @@ void StartupScanner::scan(QList<ResultItem>& out, ProgressCb cb)
             item.source      = "启动文件夹";
             item.entryName   = exeName;
             item.linkPath    = lnk.absoluteFilePath();
-            item.advice      = adv;
+            item.advice      = sr.advice;
+            item.necessityScore = sr.score;
+            item.riskReason  = sr.reason;
             item.description = QString("%1 · 启动文件夹").arg(exeName);
             if (startupApprovedDisabled(
                     "HKEY_CURRENT_USER\\Software\\Microsoft\\Windows\\CurrentVersion",
@@ -260,6 +276,7 @@ void StartupScanner::scan(QList<ResultItem>& out, ProgressCb cb)
 
                             if (!name.isEmpty() && hasEnabledTrigger) {
                                 const QString fullExe = expandEnv(exe);
+                                const advice::ScoreResult sr = scoreStartup(name, fullExe, "task");
                                 ResultItem item;
                                 item.category    = Category::StartupEntry;
                                 item.subCategory = SubCategory::StartupTask;
@@ -267,7 +284,9 @@ void StartupScanner::scan(QList<ResultItem>& out, ProgressCb cb)
                                 item.drive       = fsutil::driveOf(fullExe);
                                 item.source      = taskPath;   // 完整任务路径，禁用用
                                 item.entryName   = name;
-                                item.advice      = advice::classify(name, fullExe);
+                                item.advice      = sr.advice;
+                                item.necessityScore = sr.score;
+                                item.riskReason  = sr.reason;
                                 item.description = QString("%1 · 计划任务%2")
                                     .arg(name, state == TASK_STATE_DISABLED ? "【已禁用】" : "");
                                 out.push_back(item);
@@ -313,7 +332,7 @@ void StartupScanner::scan(QList<ResultItem>& out, ProgressCb cb)
 
             const QString rawImage = s.value("ImagePath").toString();
             const QString exe = extractExe(expandEnv(rawImage));
-            const Advice adv = advice::classify(svc, exe);
+            const advice::ScoreResult sr = scoreStartup(svc, exe, "service");
 
             ResultItem item;
             item.category    = Category::StartupEntry;
@@ -322,7 +341,9 @@ void StartupScanner::scan(QList<ResultItem>& out, ProgressCb cb)
             item.drive       = fsutil::driveOf(exe);
             item.source      = svcRoot + "\\" + svc;  // 服务注册表键，禁用用
             item.entryName   = svc;
-            item.advice      = adv;
+            item.advice      = sr.advice;
+            item.necessityScore = sr.score;
+            item.riskReason  = sr.reason;
             item.description = QString("%1 · 系统服务（自动启动）").arg(svc);
             out.push_back(item);
         }

@@ -11,6 +11,7 @@ const QList<ThemePreset>& themePresets()
 {
     static const QList<ThemePreset> presets = {
         {"blue",   "晴空蓝", "#1296DB", "#1557A8"},
+        {"orange", "暖橙",   "#E8632C", "#C74A1A"},
         {"green",  "墨绿",   "#2E7D5B", "#1B5E43"},
         {"violet", "紫金",   "#7A5CFF", "#5138C4"},
         {"slate",  "石墨青", "#37474F", "#263238"}

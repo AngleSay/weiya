@@ -1,5 +1,6 @@
 #include "hostsmanagerwidget.h"
 #include "apptheme.h"
+#include "theme.h"
 
 #include <QCheckBox>
 #include <QDateTime>
@@ -390,8 +391,8 @@ void HostsManagerWidget::reloadEntryTable()
     // 语法着色：IP 蓝、域名绿、注释灰斜体；纯注释行整体弱化；未启用条目淡化
     const QColor ipColor("#1296DB");
     const QColor hostColor("#0E9F6E");
-    const QColor commentColor("#93A5B6");
-    const QColor disabledColor("#AAB7C4");
+    const QColor commentColor(ThemeConfig::load().isLight() ? QColor("#72869A") : QColor("#93A5B6"));
+    const QColor disabledColor(ThemeConfig::load().isLight() ? QColor("#9AA9B8") : QColor("#AAB7C4"));
     for (const auto& e : s.entries) {
         const int r = entryTable_->rowCount();
         entryTable_->insertRow(r);
@@ -856,7 +857,8 @@ void HostsManagerWidget::setStatus(const QString& text, bool ok)
 {
     statusLabel_->setText(text);
     statusLabel_->setStyleSheet(ok
-        ? "color:#A6B6C4; background:transparent;"
+        ? (ThemeConfig::load().isLight() ? "color:#5A6B7B; background:transparent;"
+                                         : "color:#A6B6C4; background:transparent;")
         : "color:#D9534F; background:transparent;");
 }
 

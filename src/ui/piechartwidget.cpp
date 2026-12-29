@@ -42,13 +42,13 @@ void PieChartWidget::paintEvent(QPaintEvent*)
 
     if (slices_.isEmpty() || (total_ <= 0 && !hasZero)) {
         // 双层空态：主标题 + 引导说明
-        painter.setPen(QColor("#9AA9B8"));
+        painter.setPen(light ? QColor("#5A6B7B") : QColor("#9AA9B8"));
         QFont title = painter.font();
         title.setPointSize(13);
         title.setBold(true);
         painter.setFont(title);
         painter.drawText(QRectF(r).translated(0, -12), Qt::AlignCenter, "暂无数据");
-        painter.setPen(QColor("#B7C3CE"));
+        painter.setPen(light ? QColor("#72869A") : QColor("#B7C3CE"));
         QFont hint = painter.font();
         hint.setPointSize(9);
         hint.setBold(false);

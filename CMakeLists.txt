@@ -19,12 +19,24 @@ set(SOURCES
     src/common/resultitem.cpp
     src/common/processadvice.cpp
     src/common/riskassessor.cpp
+    src/common/feedbackstore.cpp
+    src/common/fingerprintcache.cpp
+    src/common/healthreport.cpp
+    src/common/automainconfig.cpp
     src/common/systeminfo.cpp
+    src/common/systemmetrics.cpp
+    src/common/cleangroups.cpp
+    src/common/dirsnapshot.cpp
+    src/common/netconnections.cpp
+    src/common/systemtweaks.cpp
+    src/common/filelocker.cpp
+    src/common/processinfo.cpp
     src/common/ruleconfig.cpp
     src/scanner/emptyfolderscanner.cpp
     src/scanner/junkfilescanner.cpp
     src/scanner/largefilescanner.cpp
     src/scanner/duplicatefilescanner.cpp
+    src/scanner/similarimagescanner.cpp
     src/scanner/idlefilescanner.cpp
     src/scanner/installedappscanner.cpp
     src/scanner/processscanner.cpp
@@ -45,6 +57,7 @@ set(SOURCES
     src/treasure/netadapter.cpp
     src/treasure/netconfig.cpp
     src/treasure/netdiagnostics.cpp
+    src/treasure/firewall.cpp
     src/treasure/hostscanner.cpp
     src/treasure/dnsbench.cpp
     src/treasure/autostart.cpp
@@ -58,6 +71,9 @@ set(SOURCES
     src/ui/mutedtextdelegate.cpp
     src/ui/checkdelegate.cpp
     src/ui/riskdelegate.cpp
+    src/ui/sizedelegate.cpp
+    src/ui/groupheaderdelegate.cpp
+    src/ui/navdelegate.cpp
     src/ui/splashscreen.cpp
     src/ui/profilepanel.cpp
     src/ui/searchpanel.cpp
@@ -70,11 +86,21 @@ set(SOURCES
     src/ui/piechartwidget.cpp
     src/ui/progressring.cpp
     src/ui/historydialog.cpp
+    src/ui/historytrendchart.cpp
+    src/ui/metricminichart.cpp
+    src/ui/dirchangedialog.cpp
+    src/ui/maintenancewidget.cpp
+    src/ui/connectioninspectorwidget.cpp
+    src/ui/optimizationwidget.cpp
+    src/ui/filelockerwidget.cpp
+    src/ui/processtreepanel.cpp
+    src/ui/treemapwidget.cpp
     src/ui/treasurepanel.cpp
     src/ui/antirevokewidget.cpp
     src/ui/phonegeneratorwidget.cpp
     src/ui/idcardgeneratorwidget.cpp
     src/ui/hostsmanagerwidget.cpp
+    src/ui/firewallwidget.cpp
     src/ui/apptheme.cpp
     src/ui/resources/icons.qrc
 )
@@ -95,7 +121,7 @@ target_link_libraries(WeiYa PRIVATE Qt6::Widgets Qt6::Concurrent Qt6::Svg Qt6::N
 
 # Windows 专属库：进程内存信息、快捷方式解析、COM、文件版本信息、COM GUID
 if(WIN32)
-    target_link_libraries(WeiYa PRIVATE psapi Shell32 Ole32 version uuid taskschd iphlpapi ws2_32)
+    target_link_libraries(WeiYa PRIVATE psapi Shell32 Ole32 version uuid taskschd iphlpapi ws2_32 rstrtmgr)
 endif()
 
 # Windows 下把多尺寸 ico 嵌入可执行文件（桌面快捷方式/任务栏图标），并构建为 GUI 子系统

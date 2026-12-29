@@ -30,6 +30,7 @@ private slots:
     void openInstallDir();
     void copyPath();
     void onUninstall();
+    void onBatchUninstall();
 
 private:
     void buildUi();
@@ -48,6 +49,7 @@ private:
     QTableView*  table_      = nullptr;
     QLabel*      statusLabel_ = nullptr;
     QWidget*     emptyState_  = nullptr;
+    QPushButton* btnBatchUninstall_ = nullptr;
     QFutureWatcher<void>* watcher_ = nullptr;
     bool loaded_ = false;
 };

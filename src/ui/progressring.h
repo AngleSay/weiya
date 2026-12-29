@@ -51,6 +51,9 @@ private slots:
 private:
     bool isMinimized() const;
     void restartTimerIfNeeded();
+public:
+    // 页面切换后兜底刷新动画定时器（忙碌 + 可见即启动）。
+    void refreshTimer() { restartTimerIfNeeded(); }
 
     QTimer* timer_ = nullptr;
     int value_ = 0;

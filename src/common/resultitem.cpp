@@ -41,6 +41,7 @@ QString subCategoryName(SubCategory sub)
     case SubCategory::PrivacyTrace:   return "隐私痕迹";
     case SubCategory::LargeFile:      return "大文件";
     case SubCategory::DuplicateFile:  return "重复文件";
+    case SubCategory::SimilarImage:  return "相似图片";
     case SubCategory::IdleActive:     return "近期活跃";
     case SubCategory::IdleLow:         return "低频使用";
     case SubCategory::IdleOld:         return "久未使用";
@@ -84,6 +85,7 @@ QColor subCategoryColor(SubCategory sub)
     case SubCategory::PrivacyTrace:   return QColor("#795548");
     case SubCategory::LargeFile:      return QColor("#FF7043");
     case SubCategory::DuplicateFile:  return QColor("#EC407A");
+    case SubCategory::SimilarImage:  return QColor("#5C6BC0");
     case SubCategory::IdleActive:     return QColor("#4CAF50");
     case SubCategory::IdleLow:        return QColor("#FFC107");
     case SubCategory::IdleOld:        return QColor("#FF9800");
@@ -130,7 +132,7 @@ QColor riskColor(RiskLevel level)
     switch (level) {
     case RiskLevel::Safe:    return QColor("#26A69A");
     case RiskLevel::Caution: return QColor("#FFA726");
-    case RiskLevel::Locked:  return QColor("#8D9AA8");
+    case RiskLevel::Locked:  return QColor("#E53935");
     }
     return QColor("#BDBDBD");
 }

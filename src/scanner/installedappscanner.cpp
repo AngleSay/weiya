@@ -205,8 +205,9 @@ void InstalledAppScanner::scan(QList<ResultItem>& out, ProgressCb cb)
             item.isDirectory = !location.isEmpty();
 
             // 占用：优先递归统计安装目录大小；取不到时退回注册表 EstimatedSize（KB）。
+            // 安装目录大小遍历限深并封顶条目，避免大型软件目录（IDE、运行时）拖慢整轮扫描。
             if (!location.isEmpty() && QFileInfo::exists(location)) {
-                item.sizeBytes = fsutil::directorySize(location);
+                item.sizeBytes = fsutil::directorySize(location, 4, 8000);
                 if (item.sizeBytes < 0) item.sizeBytes = static_cast<qint64>(estKb) * 1024;
             } else {
                 item.sizeBytes = static_cast<qint64>(estKb) * 1024;

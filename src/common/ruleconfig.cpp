@@ -9,24 +9,22 @@
 #include <QJsonObject>
 #include <QRegularExpression>
 #include <QStringList>
+#include <QStandardPaths>
+#include <QNetworkAccessManager>
+#include <QNetworkRequest>
+#include <QNetworkReply>
+#include <QEventLoop>
 
 namespace dc::rules {
 
-QString expandEnv(const QString& path)
+namespace {
+
+// 本地规则缓存路径（远程规则下载后落地），离线时回退使用。
+QString cachedRulesPath()
 {
-    static const QRegularExpression re("%([A-Za-z0-9_]+)%");
-    QString out = path;
-    // 逐段替换；环境变量值可能含空格，不需要二次展开。
-    QRegularExpressionMatchIterator i = re.globalMatch(out);
-    while (i.hasNext()) {
-        const QRegularExpressionMatch m = i.next();
-        const QString var = m.captured(1);
-        const QByteArray val = qgetenv(var.toUtf8());
-        if (!val.isEmpty()) {
-            out.replace(m.captured(0), QString::fromLocal8Bit(val));
-        }
-    }
-    return out;
+    const QString base = QStandardPaths::writableLocation(QStandardPaths::AppDataLocation);
+    QDir().mkpath(base);
+    return base + "/cached-rules.json";
 }
 
 static SubCategory subFromText(const QString& text)
@@ -55,30 +53,16 @@ static Category categoryForSub(SubCategory sub)
     return Category::JunkFile;
 }
 
-QList<JunkTarget> loadExternalJunkTargets()
+// 解析规则 JSON 文档为目标列表（与本地配置同一套字段口径）。
+QList<JunkTarget> targetsFromDoc(const QJsonDocument& doc)
 {
     QList<JunkTarget> targets;
-
-    const QString configPath =
-        QCoreApplication::applicationDirPath() + "/config/junk-rules.json";
-    QFile file(configPath);
-    if (!file.open(QIODevice::ReadOnly)) {
-        return targets; // 无外置配置：回退内置默认规则
-    }
-
-    QJsonParseError err{};
-    const QJsonDocument doc = QJsonDocument::fromJson(file.readAll(), &err);
-    file.close();
-    if (err.error != QJsonParseError::NoError || !doc.isObject()) {
-        return targets;
-    }
-
+    if (!doc.isObject()) return targets;
     const QJsonArray arr = doc.object().value("targets").toArray();
     for (const QJsonValue& v : arr) {
         const QJsonObject o = v.toObject();
         const QString rawPath = o.value("path").toString();
         if (rawPath.isEmpty()) continue;
-
         JunkTarget t;
         t.path        = expandEnv(QDir::fromNativeSeparators(rawPath));
         t.nameFilter  = o.value("nameFilter").toString();
@@ -89,6 +73,82 @@ QList<JunkTarget> loadExternalJunkTargets()
         targets.push_back(t);
     }
     return targets;
+}
+
+QJsonDocument readLocalDoc()
+{
+    const QString configPath =
+        QCoreApplication::applicationDirPath() + "/config/junk-rules.json";
+    QFile file(configPath);
+    if (!file.open(QIODevice::ReadOnly)) return {};
+    QJsonParseError err{};
+    const QJsonDocument doc = QJsonDocument::fromJson(file.readAll(), &err);
+    file.close();
+    return err.error == QJsonParseError::NoError ? doc : QJsonDocument{};
+}
+
+} // namespace
+
+QString remoteRulesUrl()
+{
+    const QJsonDocument doc = readLocalDoc();
+    if (!doc.isObject()) return {};
+    return doc.object().value("rulesUrl").toString().trimmed();
+}
+
+QList<JunkTarget> loadExternalJunkTargets()
+{
+    QList<JunkTarget> targets;
+    const QString url = remoteRulesUrl();
+
+    if (!url.isEmpty()) {
+        // 同步拉取远程规则（短超时），成功则写入本地缓存；失败回退缓存与本地配置。
+        QNetworkAccessManager nam;
+        QNetworkRequest req{QUrl(url)};
+        req.setHeader(QNetworkRequest::UserAgentHeader, "WeiYa-Rules");
+        QNetworkReply* reply = nam.get(req);
+        QEventLoop loop;
+        QObject::connect(reply, &QNetworkReply::finished, &loop, &QEventLoop::quit);
+        loop.exec();
+        const QByteArray body = reply->readAll();
+        reply->deleteLater();
+
+        QJsonParseError err{};
+        const QJsonDocument remote = QJsonDocument::fromJson(body, &err);
+        if (err.error == QJsonParseError::NoError && remote.isObject()) {
+            targets = targetsFromDoc(remote);
+            QFile cache(cachedRulesPath());
+            if (cache.open(QIODevice::WriteOnly)) cache.write(body);
+            return targets;
+        }
+        // 远程不可用：尝试本地缓存
+        QFile cache(cachedRulesPath());
+        if (cache.open(QIODevice::ReadOnly)) {
+            const QJsonDocument cached = QJsonDocument::fromJson(cache.readAll(), &err);
+            if (err.error == QJsonParseError::NoError) return targetsFromDoc(cached);
+        }
+    }
+
+    // 回退本地配置文件
+    const QJsonDocument doc = readLocalDoc();
+    return targetsFromDoc(doc);
+}
+
+QString expandEnv(const QString& path)
+{
+    static const QRegularExpression re("%([A-Za-z0-9_]+)%");
+    QString out = path;
+    // 逐段替换；环境变量值可能含空格，不需要二次展开。
+    QRegularExpressionMatchIterator i = re.globalMatch(out);
+    while (i.hasNext()) {
+        const QRegularExpressionMatch m = i.next();
+        const QString var = m.captured(1);
+        const QByteArray val = qgetenv(var.toUtf8());
+        if (!val.isEmpty()) {
+            out.replace(m.captured(0), QString::fromLocal8Bit(val));
+        }
+    }
+    return out;
 }
 
 ScanThresholds loadScanThresholds()

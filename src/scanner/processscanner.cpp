@@ -77,12 +77,14 @@ void ProcessScanner::scan(QList<ResultItem>& out, ProgressCb cb)
 
         // 受限信息查询权限更易打开受保护 / 服务进程，避免句柄直接为空。
         HANDLE h = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, pe.th32ProcessID);
+        BOOL wow64 = FALSE;
         if (h) {
             WCHAR buf[MAX_PATH];
             DWORD len = MAX_PATH;
             if (QueryFullProcessImageNameW(h, 0, buf, &len)) {
                 imagePath = QString::fromWCharArray(buf);
             }
+            IsWow64Process(h, &wow64);
             PROCESS_MEMORY_COUNTERS_EX pmc;
             if (GetProcessMemoryInfo(h, reinterpret_cast<PPROCESS_MEMORY_COUNTERS>(&pmc), sizeof(pmc))) {
                 mem = static_cast<qint64>(pmc.WorkingSetSize);
@@ -93,7 +95,15 @@ void ProcessScanner::scan(QList<ResultItem>& out, ProgressCb cb)
         }
 
         const QString company = companyNameOf(imagePath);
-        const Advice adv = advice::classify(name, imagePath, company);
+        advice::ScoreInput si;
+        si.exeName = name;
+        si.imagePath = imagePath;
+        si.companyName = company;
+        si.sourceType = "running";
+        si.workingSetBytes = mem;
+        si.signedKnown = !company.isEmpty();
+        const advice::ScoreResult sr = advice::scoreNecessity(si);
+        const Advice adv = sr.advice;
         ResultItem item;
         item.category    = Category::RunningProcess;
         item.subCategory = (adv == Advice::Keep) ? SubCategory::ProcSystem
@@ -101,10 +111,15 @@ void ProcessScanner::scan(QList<ResultItem>& out, ProgressCb cb)
                           : SubCategory::ProcUser;
         if (!isEnabled(item.subCategory)) continue;
         item.pid         = pe.th32ProcessID;
+        item.parentPid   = pe.th32ParentProcessID;
+        item.is32Bit     = wow64;
+        item.unsignedBuild = company.isEmpty();
         item.path        = imagePath;
         item.sizeBytes   = mem;
         item.source      = "运行中";
         item.advice      = adv;
+        item.necessityScore = sr.score;
+        item.riskReason  = sr.reason;
         item.entryName   = name;
         item.publisher   = company;
         // 说明列只保留进程名；建议级别由“建议”列展示，避免重复。
@@ -129,6 +144,8 @@ void ProcessScanner::scan(QList<ResultItem>& out, ProgressCb cb)
             ResultItem& a = agg[key];
             a.sizeBytes += it.sizeBytes;
             a.allPids   << QString::number(it.pid);
+            a.is32Bit    = a.is32Bit || it.is32Bit;
+            a.unsignedBuild = a.unsignedBuild && it.unsignedBuild;
             ++counts[key];
             // 首实例路径可能因权限受限取不到，用组内首个有效路径回填。
             if (a.path.isEmpty() && !it.path.isEmpty()) a.path = it.path;

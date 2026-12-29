@@ -44,7 +44,13 @@ private:
 
     void buildUi();
     void relayoutCards();             // 按当前宽度重排列卡片
+    // 工具分组：网络 / 实用工具 / 开发辅助；同一分组下卡片连续成组。
+    struct ToolGroup { QString title; QStringList keys; };
+    QWidget* buildGroup(const QString& title, const QList<FeatureCard>& cards);
     QWidget* buildFeatureCard(const FeatureCard& feature);
+    // 按当前宽度计算列数；把一个分组网格重排到对应列数
+    int currentColumns() const;
+    void relayoutGroup(QGridLayout* grid, const QList<QWidget*>& cards);
     void openFeature(const QString& key);
     QWidget* createFeatureWidget(const QString& key, QWidget* parent);
 
@@ -58,6 +64,9 @@ private:
 
     QGridLayout* grid_ = nullptr;
     QWidget* gridHost_ = nullptr;
+    QWidget* groupsHost_ = nullptr;
+    // 各分组网格及其卡片：窗口缩放时按新列数重新排布
+    QList<QPair<QGridLayout*, QList<QWidget*>>> groupGrids_;
     QList<QPair<QString, QWidget*>> cards_;     // key → 卡片
     QHash<QString, QLabel*> cardStatuses_;      // key → 状态标签
     QHash<QString, QDialog*> openDialogs_;      // key → 已打开弹窗（复用）
